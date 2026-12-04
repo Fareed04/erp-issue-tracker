@@ -76,6 +76,13 @@ export interface EmailLogEntry {
   status: 'sent' | 'simulated' | 'failed';
 }
 
+export interface ActivityFieldChange {
+  field: string;
+  label: string;
+  from?: string | null;
+  to?: string | null;
+}
+
 export interface ActivityLog {
   id: string;
   issueId: string;
@@ -84,6 +91,8 @@ export interface ActivityLog {
   userPhoto: string | null;
   action: string;
   details: string;
+  changes?: ActivityFieldChange[];
+  commentText?: string | null;
   timestamp: string;
 }
 

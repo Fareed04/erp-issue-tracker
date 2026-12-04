@@ -60,6 +60,22 @@
         "timestamp": { "type": "string", "format": "date-time", "description": "ISO timestamp when the entry was created." }
       },
       "required": ["issueId", "userId", "userName", "hours", "date", "timestamp"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log Entry",
+      "description": "Immutable read-only audit record of status changes, field updates, comments, and time logs for an issue.",
+      "type": "object",
+      "properties": {
+        "issueId": { "type": "string", "description": "ID of the parent issue." },
+        "userId": { "type": "string", "description": "UID of the user who performed the action." },
+        "userName": { "type": "string", "description": "Display name of the actor." },
+        "userPhoto": { "type": "string", "description": "Photo URL of the actor." },
+        "action": { "type": "string", "description": "Action type (created, status_changed, updated, commented, logged_time, removed_time, bulk_updated)." },
+        "details": { "type": "string", "description": "Human-readable summary of the event." },
+        "commentText": { "type": "string", "description": "Snapshot of the comment text for comment events." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "ISO timestamp when the activity occurred." }
+      },
+      "required": ["issueId", "userId", "userName", "action", "details", "timestamp"]
     }
   },
   "firestore": {
@@ -74,6 +90,10 @@
     "/issues/{issueId}/timeLogs/{timeLogId}": {
       "schema": "TimeLog",
       "description": "Subcollection of time tracking entries logged against an issue."
+    },
+    "/issues/{issueId}/activities/{activityId}": {
+      "schema": "ActivityLog",
+      "description": "Read-only subcollection of issue activity history."
     }
   }
 }

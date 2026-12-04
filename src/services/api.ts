@@ -15,7 +15,7 @@ import {
   runTransaction
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Issue, CreateIssuePayload, BulkUpdatePayload, UserProfile, ActivityLog, Comment, AppNotification, TimeLog } from '../types';
+import { Issue, CreateIssuePayload, BulkUpdatePayload, UserProfile, ActivityLog, ActivityFieldChange, Comment, AppNotification, TimeLog } from '../types';
 import { sendEmail, sendTestEmail, fetchEmailLogs } from './email';
 import { roundHours, formatLoggedHours } from '../utils/time';
 
@@ -41,14 +41,32 @@ export const checkPermission = async (userId: string | undefined, action: 'creat
   return true;
 };
 
+const formatStatusLabel = (status?: string | null) => {
+  if (!status) return 'None';
+  const labels: Record<string, string> = {
+    draft: 'Draft',
+    todo: 'To Do',
+    in_progress: 'In Progress',
+    blocked: 'Blocked',
+    done: 'Done',
+  };
+  return labels[status] || status.replace('_', ' ');
+};
+
+const formatCapitalized = (value?: string | null) => {
+  if (!value) return 'None';
+  return value.charAt(0).toUpperCase() + value.slice(1).replace('_', ' ');
+};
+
 export const logActivity = async (
   issueId: string,
   user: { uid: string; displayName: string | null; photoURL: string | null },
   action: string,
-  details: string
+  details: string,
+  extra?: { changes?: ActivityFieldChange[]; commentText?: string | null }
 ) => {
   const now = new Date().toISOString();
-  const activityData = {
+  const activityData: Record<string, any> = {
     issueId,
     userId: user.uid,
     userName: user.displayName || 'Anonymous',
@@ -57,6 +75,12 @@ export const logActivity = async (
     details,
     timestamp: now,
   };
+  if (extra?.changes && extra.changes.length > 0) {
+    activityData.changes = extra.changes;
+  }
+  if (extra?.commentText !== undefined) {
+    activityData.commentText = extra.commentText;
+  }
   await addDoc(collection(db, ISSUES_COLLECTION, issueId, 'activities'), activityData);
 };
 
@@ -79,7 +103,7 @@ export const addComment = async (issueId: string, user: any, text: string) => {
     timestamp: now,
   };
   await addDoc(collection(db, ISSUES_COLLECTION, issueId, 'comments'), commentData);
-  await logActivity(issueId, user, 'commented', 'Added a comment');
+  await logActivity(issueId, user, 'commented', 'Added a comment', { commentText: text });
   
   // Notify assignee and reporter
   const issueDoc = await getDoc(doc(db, ISSUES_COLLECTION, issueId));
@@ -368,27 +392,125 @@ export const updateIssue = async (id: string, payload: Partial<Issue>, user: any
   await updateDoc(docRef, data);
   
   if (user && existingData) {
-    const changes: string[] = [];
+    const fieldChangeSummaries: string[] = [];
+    const fieldChanges: ActivityFieldChange[] = [];
     let statusChanged = false;
     let assigneeChanged = false;
     
     if (payload.status && payload.status !== existingData.status) {
-      changes.push(`status to '${payload.status.replace('_', ' ')}'`);
       statusChanged = true;
+      await logActivity(
+        id,
+        user,
+        'status_changed',
+        `Changed status from '${formatStatusLabel(existingData.status)}' to '${formatStatusLabel(payload.status)}'`,
+        {
+          changes: [
+            {
+              field: 'status',
+              label: 'Status',
+              from: formatStatusLabel(existingData.status),
+              to: formatStatusLabel(payload.status),
+            },
+          ],
+        }
+      );
     }
-    if (payload.priority && payload.priority !== existingData.priority) changes.push(`priority to '${payload.priority}'`);
+
+    if (payload.priority && payload.priority !== existingData.priority) {
+      fieldChangeSummaries.push(`priority to '${payload.priority}'`);
+      fieldChanges.push({
+        field: 'priority',
+        label: 'Priority',
+        from: formatCapitalized(existingData.priority),
+        to: formatCapitalized(payload.priority),
+      });
+    }
     if (payload.assigneeUid !== undefined && payload.assigneeUid !== existingData.assigneeUid) {
-      changes.push(`assignee to '${payload.assigneeName || 'Unassigned'}'`);
+      const nextAssignee = payload.assigneeName || 'Unassigned';
+      fieldChangeSummaries.push(`assignee to '${nextAssignee}'`);
+      fieldChanges.push({
+        field: 'assignee',
+        label: 'Assignee',
+        from: existingData.assigneeName || 'Unassigned',
+        to: nextAssignee,
+      });
       assigneeChanged = true;
     }
-    if (payload.title && payload.title !== existingData.title) changes.push(`title`);
-    if (payload.description !== undefined && payload.description !== existingData.description) changes.push(`description`);
-    if (payload.type && payload.type !== existingData.type) changes.push(`type to '${payload.type}'`);
-    if (payload.dueDate !== undefined && payload.dueDate !== existingData.dueDate) changes.push(`due date`);
-    if (payload.links !== undefined && JSON.stringify(payload.links) !== JSON.stringify(existingData.links)) changes.push(`dependencies`);
+    if (payload.title && payload.title !== existingData.title) {
+      fieldChangeSummaries.push(`title`);
+      fieldChanges.push({
+        field: 'title',
+        label: 'Title',
+        from: existingData.title,
+        to: payload.title,
+      });
+    }
+    if (payload.description !== undefined && (payload.description || '') !== (existingData.description || '')) {
+      fieldChangeSummaries.push(`description`);
+      fieldChanges.push({
+        field: 'description',
+        label: 'Description',
+        from: existingData.description ? 'Previous description' : 'Empty',
+        to: payload.description ? 'Updated description' : 'Cleared',
+      });
+    }
+    if (payload.type && payload.type !== existingData.type) {
+      fieldChangeSummaries.push(`type to '${payload.type}'`);
+      fieldChanges.push({
+        field: 'type',
+        label: 'Type',
+        from: formatCapitalized(existingData.type),
+        to: formatCapitalized(payload.type),
+      });
+    }
+    if (payload.dueDate !== undefined && (payload.dueDate || '') !== (existingData.dueDate || '')) {
+      fieldChangeSummaries.push(`due date`);
+      fieldChanges.push({
+        field: 'dueDate',
+        label: 'Due Date',
+        from: existingData.dueDate || 'None',
+        to: payload.dueDate || 'None',
+      });
+    }
+    if (payload.delay_cause !== undefined && (payload.delay_cause || '') !== (existingData.delay_cause || '')) {
+      fieldChangeSummaries.push(`delay cause`);
+      fieldChanges.push({
+        field: 'delay_cause',
+        label: 'Delay Cause',
+        from: existingData.delay_cause || 'None',
+        to: payload.delay_cause || 'Cleared',
+      });
+    }
+    if (payload.links !== undefined && JSON.stringify(payload.links) !== JSON.stringify(existingData.links || [])) {
+      const prevCount = existingData.links?.length || 0;
+      const nextCount = payload.links?.length || 0;
+      fieldChangeSummaries.push(`dependencies`);
+      fieldChanges.push({
+        field: 'links',
+        label: 'Dependencies',
+        from: `${prevCount} linked`,
+        to: `${nextCount} linked`,
+      });
+    }
+    if (payload.voiceNoteUrl !== undefined && (payload.voiceNoteUrl || '') !== (existingData.voiceNoteUrl || '')) {
+      fieldChangeSummaries.push(`voice note`);
+      fieldChanges.push({
+        field: 'voiceNoteUrl',
+        label: 'Voice Note',
+        from: existingData.voiceNoteUrl ? 'Attached' : 'None',
+        to: payload.voiceNoteUrl ? 'Attached' : 'Removed',
+      });
+    }
     
-    if (changes.length > 0) {
-      await logActivity(id, user, 'updated', `Updated ${changes.join(', ')}`);
+    if (fieldChangeSummaries.length > 0) {
+      await logActivity(
+        id,
+        user,
+        'updated',
+        `Updated ${fieldChangeSummaries.join(', ')}`,
+        { changes: fieldChanges }
+      );
     }
     
     // Notifications
@@ -498,11 +620,22 @@ export const bulkUpdateIssues = async (payload: BulkUpdatePayload, user: any): P
   const now = new Date().toISOString();
   
   const changes: string[] = [];
-  if (payload.status) changes.push(`status to '${payload.status.replace('_', ' ')}'`);
-  if (payload.priority) changes.push(`priority to '${payload.priority}'`);
-  if (payload.assignee) changes.push(`assignee to '${payload.assignee}'`);
+  const structuredChanges: ActivityFieldChange[] = [];
+  if (payload.status) {
+    changes.push(`status to '${formatStatusLabel(payload.status)}'`);
+    structuredChanges.push({ field: 'status', label: 'Status', to: formatStatusLabel(payload.status) });
+  }
+  if (payload.priority) {
+    changes.push(`priority to '${payload.priority}'`);
+    structuredChanges.push({ field: 'priority', label: 'Priority', to: formatCapitalized(payload.priority) });
+  }
+  if (payload.assignee) {
+    changes.push(`assignee to '${payload.assignee}'`);
+    structuredChanges.push({ field: 'assignee', label: 'Assignee', to: payload.assignee });
+  }
   
   const details = `Bulk updated ${changes.join(', ')}`;
+  const bulkAction = payload.status && !payload.priority && !payload.assignee ? 'status_changed' : 'bulk_updated';
 
   payload.ids.forEach(id => {
     const docRef = doc(db, ISSUES_COLLECTION, id);
@@ -522,8 +655,9 @@ export const bulkUpdateIssues = async (payload: BulkUpdatePayload, user: any): P
         userId: user.uid,
         userName: user.displayName || 'Anonymous',
         userPhoto: user.photoURL || null,
-        action: 'bulk_updated',
+        action: bulkAction,
         details,
+        changes: structuredChanges,
         timestamp: now,
       });
     }

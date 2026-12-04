@@ -10,6 +10,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { auth } from '../firebase';
 import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
+import { IssueActivityLog, buildUnifiedActivityTimeline } from './IssueActivityLog';
 
 interface IssueModalProps {
   isOpen: boolean;
@@ -238,6 +239,8 @@ export const IssueModal: React.FC<IssueModalProps> = ({ isOpen, onClose, onSave,
     ? roundHours(timeLogs.reduce((sum, entry) => sum + Number(entry.hours || 0), 0))
     : roundHours(issue?.totalLoggedHours ?? 0);
 
+  const activityEventCount = buildUnifiedActivityTimeline(activities, comments).length;
+
   const handleAddTimeLog = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!issue) return;
@@ -370,14 +373,22 @@ export const IssueModal: React.FC<IssueModalProps> = ({ isOpen, onClose, onSave,
             </button>
             <button
               onClick={() => setActiveTab('activity')}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                 activeTab === 'activity'
                   ? 'border-tawny-port text-tawny-port dark:text-white'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
               }`}
             >
-              <Clock size={16} />
-              Activity Log
+              <Clock size={15} />
+              <span>Activity Log</span>
+              <span className={clsx(
+                "text-[11px] font-semibold px-1.5 py-0.5 rounded-md",
+                activityEventCount > 0
+                  ? "bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                  : "bg-slate-200/50 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400"
+              )}>
+                {activityEventCount}
+              </span>
             </button>
           </div>
         )}
@@ -1150,42 +1161,7 @@ export const IssueModal: React.FC<IssueModalProps> = ({ isOpen, onClose, onSave,
               </div>
             </div>
           ) : activeTab === 'activity' ? (
-            <div className="space-y-6">
-              {activities.length === 0 ? (
-                <div className="text-center py-8 text-slate-500 dark:text-slate-400">
-                  <Clock className="mx-auto h-12 w-12 opacity-20 mb-3" />
-                  <p>No activity recorded yet.</p>
-                </div>
-              ) : (
-                <div className="relative border-l border-slate-200 dark:border-slate-700 ml-3 space-y-6">
-                  {activities.map((activity) => (
-                    <div key={activity.id} className="relative pl-6">
-                      <div className="absolute -left-3 top-0">
-                        <Avatar 
-                          src={activity.userPhoto || null} 
-                          name={activity.userName} 
-                          size="sm" 
-                          className="ring-4 ring-white dark:ring-slate-800"
-                        />
-                      </div>
-                      <div className="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-3 border border-slate-100 dark:border-slate-700/50">
-                        <div className="flex justify-between items-start mb-1">
-                          <span className="font-medium text-slate-900 dark:text-slate-100 text-sm">
-                            {activity.userName}
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400" title={new Date(activity.timestamp).toLocaleString()}>
-                            {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
-                          </span>
-                        </div>
-                        <p className="text-sm text-slate-600 dark:text-slate-300">
-                          {activity.details}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <IssueActivityLog activities={activities} comments={comments} />
           ) : (
             <div className="space-y-6 flex flex-col h-full">
               <div className="flex-1 overflow-y-auto space-y-4 pr-2 smooth-scroll overscroll-y-contain">
