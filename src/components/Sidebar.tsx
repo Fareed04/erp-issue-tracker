@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, KanbanSquare, List, X, Users, Database } from 'lucide-react';
+import { LayoutDashboard, KanbanSquare, List, X, Users, Database, Keyboard } from 'lucide-react';
 import { clsx } from 'clsx';
 
 interface SidebarProps {
@@ -8,9 +8,10 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   userProfile?: import('../types').UserProfile | null;
+  onOpenShortcuts?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, isOpen, onClose, userProfile }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, isOpen, onClose, userProfile, onOpenShortcuts }) => {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'board', label: 'Kanban Board', icon: KanbanSquare },
@@ -97,6 +98,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, isO
             </>
           )}
         </nav>
+
+        {onOpenShortcuts && (
+          <div className="p-4 border-t border-slate-800 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenShortcuts();
+                onClose();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/90 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Keyboard size={16} className="text-slate-400" />
+                <span>Keyboard Shortcuts</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-300 bg-slate-800 border border-slate-700 rounded">
+                ?
+              </kbd>
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );

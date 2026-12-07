@@ -12,13 +12,14 @@ import { IssueList } from './components/IssueList';
 import { IssueModal } from './components/IssueModal';
 import { Issue, CreateIssuePayload, IssueStatus, FilterOptions, BulkUpdatePayload, IssueType } from './types';
 import * as api from './services/api';
-import { Plus, Menu, Download } from 'lucide-react';
+import { Plus, Menu, Download, Keyboard } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { FilterBar } from './components/FilterBar';
 import { NotificationCenter } from './components/NotificationCenter';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UsersManagement } from './components/UsersManagement';
 import { DatabaseExplorer } from './components/DatabaseExplorer';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 
 import { auth } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -46,6 +47,7 @@ export default function App() {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [filters, setFilters] = useState<FilterOptions>(initialFilters);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,24 +60,40 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Don't trigger if user is typing in an input, textarea, select, or contenteditable
+      const target = e.target as HTMLElement | null;
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        (e.target as HTMLElement).isContentEditable
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
       ) {
         return;
       }
 
-      if (e.key === 'n') {
+      if (e.key === '?') {
         e.preventDefault();
+        setIsShortcutsOpen((prev) => !prev);
+      } else if (e.key === 'n') {
+        e.preventDefault();
+        setIsShortcutsOpen(false);
         setEditingIssue(null);
         setIsModalOpen(true);
       } else if (e.key === '/') {
         e.preventDefault();
+        setIsShortcutsOpen(false);
         const searchInput = document.getElementById('search-issues-input');
         if (searchInput) {
           searchInput.focus();
+        } else {
+          setCurrentView('list');
+          window.requestAnimationFrame(() => {
+            window.setTimeout(() => {
+              document.getElementById('search-issues-input')?.focus();
+            }, 50);
+          });
         }
       }
     };
@@ -408,6 +426,7 @@ export default function App() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         userProfile={userProfile}
+        onOpenShortcuts={() => setIsShortcutsOpen(true)}
       />
       
       <main className="flex-1 flex flex-col relative h-full overflow-hidden">
@@ -426,6 +445,15 @@ export default function App() {
           <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-4 flex-shrink-0">
             <Auth />
             <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
+            <button
+              type="button"
+              onClick={() => setIsShortcutsOpen(true)}
+              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              title="Keyboard Shortcuts (?)"
+              aria-label="Open keyboard shortcuts"
+            >
+              <Keyboard size={18} />
+            </button>
             <ThemeToggle />
             <NotificationCenter 
               userId={user?.uid} 
@@ -444,7 +472,7 @@ export default function App() {
               id="new-issue-btn"
               onClick={() => openNewIssueModal()}
               className="flex items-center justify-center gap-2 bg-tawny-port hover:bg-tawny-port/90 text-white w-10 h-10 sm:w-auto sm:px-3 lg:px-4 sm:py-2 rounded-lg text-sm lg:text-base font-medium transition-colors shadow-sm shrink-0"
-              title="New Issue"
+              title="New Issue (n)"
             >
               <Plus size={18} />
               <span className="hidden sm:inline">New Issue</span>
@@ -514,6 +542,11 @@ export default function App() {
         userProfile={userProfile}
         allIssues={issues}
         defaultType={defaultNewIssueType}
+      />
+
+      <KeyboardShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
       />
 
       {userProfile && !userProfile.tutorialCompleted && (
