@@ -20,6 +20,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { UsersManagement } from './components/UsersManagement';
 import { DatabaseExplorer } from './components/DatabaseExplorer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { ToastContainer, ToastMessage } from './components/ToastContainer';
+import { SkeletonLoader } from './components/SkeletonLoader';
 
 import { auth } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -52,6 +54,7 @@ export default function App() {
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [defaultNewIssueType, setDefaultNewIssueType] = useState<IssueType | undefined>(undefined);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
     const cleanupSmoothScroll = initSmoothScrolling();
@@ -223,9 +226,16 @@ export default function App() {
   }, [user?.uid, userProfile?.preferences?.notifyOnDeadline]); // only run when user changes, use ref for issues to avoid re-triggering and stale closures
 
 
-  const addNotification = (message: string, type: 'success'|'error'|'info'|'warning') => {
-    // Toasts display logic not implemented, just logging for now
-    console.log(`[${type}] ${message}`);
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const addNotification = (message: string, type: 'success' | 'error' | 'info' | 'warning') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
   };
 
   const filteredIssues = issues.filter(issue => {
@@ -395,21 +405,32 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-tawny-port"></div>
+      <div className="h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 bg-tawny-port rounded-xl flex items-center justify-center shadow-sm">
+            <span className="text-white font-bold text-sm font-display">ERP</span>
+          </div>
+          <div className="h-1 w-24 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-full w-1/2 bg-tawny-port rounded-full animate-pulse" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
-        <div className="w-full max-w-md bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 text-center">
-          <div className="w-16 h-16 bg-tawny-port rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-tawny-port/20">
-            <span className="text-white font-bold text-2xl">ERP</span>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120] p-6">
+        <div className="w-full max-w-md bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
+          <div className="w-14 h-14 bg-tawny-port rounded-xl flex items-center justify-center mx-auto mb-6 ring-1 ring-tawny-port/20">
+            <span className="text-white font-bold text-xl tracking-tight font-display">ERP</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Welcome to ERP Tracker</h1>
-          <p className="text-slate-600 dark:text-slate-400 mb-8">Please sign in to manage and track system issues.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+            Sign in to ERP Tracker
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
+            Monitor system issues, blockers, dependencies, and logged hours across your team workspace.
+          </p>
           <div className="flex justify-center">
             <Auth />
           </div>
@@ -418,8 +439,27 @@ export default function App() {
     );
   }
 
+  const viewTitle =
+    currentView === 'board'
+      ? 'Kanban Board'
+      : currentView === 'database'
+        ? 'Database Explorer'
+        : currentView === 'users'
+          ? 'Manage Users'
+          : currentView === 'list'
+            ? 'Issue List'
+            : 'Dashboard';
+
+  const sidebarIssueCounts = {
+    total: issues.length,
+    open: issues.filter((i) => i.status !== 'done').length,
+    blocked: issues.filter((i) => i.status === 'blocked').length,
+  };
+
+  const hasActiveFilters = Object.values(filters).some((v) => Boolean(v));
+
   return (
-    <div className="flex h-screen bg-slate-50 dark:bg-slate-900 font-sans text-erp-black dark:text-slate-100 overflow-hidden">
+    <div className="flex h-screen bg-[#F8FAFC] dark:bg-[#0B1120] font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       <Sidebar 
         currentView={currentView} 
         onViewChange={setCurrentView} 
@@ -427,54 +467,74 @@ export default function App() {
         onClose={() => setIsSidebarOpen(false)}
         userProfile={userProfile}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        issueCounts={sidebarIssueCounts}
       />
       
-      <main className="flex-1 flex flex-col relative h-full overflow-hidden">
-        <header className="h-16 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-2 sm:px-4 lg:px-8 shrink-0 gap-2">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+      <main className="flex-1 flex flex-col relative h-full overflow-hidden min-w-0">
+        <header className="h-16 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xs border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 shrink-0 gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button 
+              type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="lg:hidden p-1.5 sm:p-2 flex-shrink-0 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-600 dark:text-slate-300"
+              className="lg:hidden flex items-center justify-center w-9 h-9 shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"
+              aria-label="Open navigation menu"
             >
               <Menu size={20} />
             </button>
-            <h1 className="text-lg lg:text-xl font-bold text-erp-black dark:text-white capitalize truncate">
-              {currentView === 'board' ? 'Kanban Board' : currentView === 'database' ? 'Database Explorer' : currentView === 'users' ? 'User Management' : currentView}
-            </h1>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="hidden sm:inline text-xs font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                Workspace
+              </span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">/</span>
+              <h1 className="text-base lg:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                {viewTitle}
+              </h1>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-4 flex-shrink-0">
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setIsShortcutsOpen(true)}
+                className="flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors duration-150 shrink-0"
+                title="Keyboard Shortcuts (?)"
+                aria-label="Open keyboard shortcuts"
+              >
+                <Keyboard size={18} />
+              </button>
+              <ThemeToggle />
+              <NotificationCenter 
+                userId={user?.uid} 
+                onIssueClick={handleIssueClickFromNotification}
+              />
+            </div>
+
+            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block" />
+
             <Auth />
-            <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
+
+            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block" />
+
             <button
               type="button"
-              onClick={() => setIsShortcutsOpen(true)}
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title="Keyboard Shortcuts (?)"
-              aria-label="Open keyboard shortcuts"
-            >
-              <Keyboard size={18} />
-            </button>
-            <ThemeToggle />
-            <NotificationCenter 
-              userId={user?.uid} 
-              onIssueClick={handleIssueClickFromNotification}
-            />
-            <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
-            <button
               onClick={handleExportToExcel}
-              className="flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-10 h-10 sm:w-auto sm:px-3 lg:px-4 sm:py-2 rounded-lg text-sm lg:text-base font-medium transition-colors shadow-sm shrink-0"
+              className="flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 h-9 w-9 sm:w-auto sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0"
               title="Export to Excel"
+              aria-label="Export issues to Excel"
             >
-              <Download size={18} />
-              <span className="hidden sm:inline">Export</span>
+              <Download size={16} />
+              <span className="hidden md:inline">Export</span>
             </button>
             <button
               id="new-issue-btn"
+              type="button"
               onClick={() => openNewIssueModal()}
-              className="flex items-center justify-center gap-2 bg-tawny-port hover:bg-tawny-port/90 text-white w-10 h-10 sm:w-auto sm:px-3 lg:px-4 sm:py-2 rounded-lg text-sm lg:text-base font-medium transition-colors shadow-sm shrink-0"
+              className="flex items-center justify-center gap-1.5 bg-tawny-port hover:bg-tawny-port/90 active:scale-[0.99] text-white h-9 w-9 sm:w-auto sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 shadow-2xs whitespace-nowrap shrink-0"
               title="New Issue (n)"
+              aria-label="Create new issue"
             >
-              <Plus size={18} />
+              <Plus size={16} />
               <span className="hidden sm:inline">New Issue</span>
             </button>
           </div>
@@ -482,9 +542,7 @@ export default function App() {
 
         <div className={clsx("flex-1 smooth-scroll overscroll-y-contain", currentView === 'board' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto')}>
           {isLoading ? (
-            <div className="h-full flex items-center justify-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-tawny-port"></div>
-            </div>
+            <SkeletonLoader view={currentView} />
           ) : (
             <div className={clsx("max-w-[1600px] mx-auto w-full", currentView === 'board' && "flex-1 flex flex-col h-full overflow-hidden")}>
               {(currentView === 'list' || currentView === 'dashboard') && (
@@ -497,7 +555,14 @@ export default function App() {
                 </div>
               )}
               
-              {currentView === 'dashboard' && <Dashboard issues={filteredIssues} />}
+              {currentView === 'dashboard' && (
+                <Dashboard
+                  issues={filteredIssues}
+                  onEditIssue={openEditIssueModal}
+                  onCreateIssue={() => openNewIssueModal()}
+                  onNavigateView={setCurrentView}
+                />
+              )}
               {currentView === 'board' && (
                 <Board 
                   issues={filteredIssues} 
@@ -513,6 +578,9 @@ export default function App() {
                   allIssues={issues}
                   onEditIssue={openEditIssueModal} 
                   onBulkUpdate={handleBulkUpdate}
+                  onCreateIssue={() => openNewIssueModal()}
+                  hasActiveFilters={hasActiveFilters}
+                  onClearFilters={() => setFilters(initialFilters)}
                 />
               )}
               {currentView === 'users' && userProfile && (
@@ -548,6 +616,8 @@ export default function App() {
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
       />
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {userProfile && !userProfile.tutorialCompleted && (
         <TutorialGuide 

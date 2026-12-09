@@ -72,13 +72,15 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ userId, 
   return (
     <div className="relative">
       <button 
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-600 dark:text-slate-300 transition-colors"
+        className="relative flex items-center justify-center w-9 h-9 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors duration-150 shrink-0"
         title="Notifications & Emails"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications & Emails'}
       >
-        <Bell size={20} />
+        <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 w-4 h-4 bg-tawny-port text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">
+          <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-tawny-port text-white text-[10px] font-bold font-mono tabular-nums rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

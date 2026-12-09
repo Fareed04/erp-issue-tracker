@@ -67,7 +67,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({ filters, onFilterChange, o
   const hasActiveFilters = activeCount > 0;
 
   return (
-    <div className="bg-white dark:bg-slate-800/90 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-700/80 mb-6 p-4 sm:p-5 flex flex-col gap-3.5 transition-all">
+    <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 mb-6 p-4 sm:p-5 flex flex-col gap-3.5 transition-colors">
       
       {/* Primary Toolbar: Search & Core Filters */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 w-full">

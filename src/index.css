@@ -5,42 +5,89 @@
 @theme {
   --color-tawny-port: #74253A;
   --color-peru-tan: #7B5203;
-  --color-erp-black: #000000;
+  --color-erp-black: #0F172A;
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   :root {
-    --color-bg: #ffffff;
-    --color-border: #e2e8f0;
-    --color-text: #0f172a;
-    --color-chart-1: var(--color-tawny-port);
-    --color-chart-2: var(--color-peru-tan);
-    --color-chart-3: var(--color-erp-black);
-    --color-chart-4: #10b981;
+    --color-canvas: #F8FAFC;
+    --color-bg: #FFFFFF;
+    --color-surface-muted: #F1F5F9;
+    --color-border: #E2E8F0;
+    --color-text: #0F172A;
+    --color-text-muted: #475569;
+    --color-chart-1: #74253A;
+    --color-chart-2: #B45309;
+    --color-chart-3: #334155;
+    --color-chart-4: #16A34A;
   }
-  
+
   .dark {
-    --color-bg: #1e293b;
-    --color-border: #334155;
-    --color-text: #f1f5f9;
-    --color-chart-1: #B0425D; /* Lighter variant of tawny port for dark mode */
-    --color-chart-2: #C89123; /* Lighter variant of peru tan for dark mode */
-    --color-chart-3: #94A3B8; /* Slate 400 instead of black for dark mode */
-    --color-chart-4: #34D399;
+    --color-canvas: #0B1120;
+    --color-bg: #111827;
+    --color-surface-muted: #1E293B;
+    --color-border: #1F2937;
+    --color-text: #F8FAFC;
+    --color-text-muted: #94A3B8;
+    --color-chart-1: #C85370;
+    --color-chart-2: #D97706;
+    --color-chart-3: #94A3B8;
+    --color-chart-4: #22C55E;
   }
 
   html {
     scroll-behavior: smooth;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
   body {
-    @apply bg-slate-50 text-erp-black dark:bg-slate-900 dark:text-slate-100;
+    @apply bg-[#F8FAFC] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Touch momentum scrolling and smooth scrolling for all scroll containers */
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Universal accessible keyboard focus ring (WCAG 2.1 AA) */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #74253A;
+    outline-offset: 2px;
+  }
+
+  .dark button:focus-visible,
+  .dark a:focus-visible,
+  .dark input:focus-visible,
+  .dark select:focus-visible,
+  .dark textarea:focus-visible,
+  .dark [tabindex]:focus-visible {
+    outline-color: #E07A94;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Touch momentum scrolling */
   * {
     -webkit-overflow-scrolling: touch;
   }
@@ -56,31 +103,31 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.4);
+    background: rgba(148, 163, 184, 0.35);
     border-radius: 9999px;
     transition: background-color 0.2s ease;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.7);
+    background: rgba(100, 116, 139, 0.65);
   }
 
   .dark ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.25);
+    background: rgba(148, 163, 184, 0.2);
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.55);
+    background: rgba(148, 163, 184, 0.45);
   }
 
   /* Firefox scrollbar styling */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   }
 
   .dark * {
-    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.2) transparent;
   }
 }
 
@@ -90,9 +137,19 @@
   will-change: scroll-position;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

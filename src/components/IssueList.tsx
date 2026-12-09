@@ -1,11 +1,47 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Issue, IssueStatus, IssuePriority, BulkUpdatePayload } from '../types';
 import { format } from 'date-fns';
 import { clsx } from 'clsx';
-import { AlertCircle, CheckCircle2, Clock, CircleDashed, CheckSquare, Square, FileEdit, Lock, ArrowRight, Link2, Timer } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  CircleDashed,
+  CheckSquare,
+  Square,
+  FileEdit,
+  Lock,
+  ArrowRight,
+  Link2,
+  Timer,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  ListTodo,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
 import { Avatar } from './Avatar';
 import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
+
+type SortField = 'title' | 'status' | 'priority' | 'logged' | 'created_at';
+type SortDirection = 'asc' | 'desc';
+
+const STATUS_ORDER: Record<IssueStatus, number> = {
+  draft: 0,
+  todo: 1,
+  in_progress: 2,
+  blocked: 3,
+  done: 4,
+};
+
+const PRIORITY_ORDER: Record<IssuePriority, number> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+  critical: 3,
+};
 
 const isOverdue = (issue: Issue) => {
   if (!issue.dueDate || issue.status === 'done') return false;
@@ -22,24 +58,69 @@ interface IssueListProps {
   allIssues?: Issue[];
   onEditIssue: (issue: Issue) => void;
   onBulkUpdate: (payload: BulkUpdatePayload) => Promise<void>;
+  onCreateIssue?: () => void;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
 }
 
-export const IssueList: React.FC<IssueListProps> = ({ issues, allIssues = [], onEditIssue, onBulkUpdate }) => {
+export const IssueList: React.FC<IssueListProps> = ({
+  issues,
+  allIssues = [],
+  onEditIssue,
+  onBulkUpdate,
+  onCreateIssue,
+  hasActiveFilters = false,
+  onClearFilters,
+}) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [sortField, setSortField] = useState<SortField>('created_at');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir(field === 'title' ? 'asc' : 'desc');
+    }
+  };
+
+  const sortedIssues = useMemo(() => {
+    const list = [...issues];
+    const dir = sortDir === 'asc' ? 1 : -1;
+
+    list.sort((a, b) => {
+      switch (sortField) {
+        case 'title':
+          return a.title.localeCompare(b.title) * dir;
+        case 'status':
+          return (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]) * dir;
+        case 'priority':
+          return (PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]) * dir;
+        case 'logged':
+          return ((a.totalLoggedHours ?? 0) - (b.totalLoggedHours ?? 0)) * dir;
+        case 'created_at':
+        default:
+          return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir;
+      }
+    });
+
+    return list;
+  }, [issues, sortField, sortDir]);
 
   const toggleSelectAll = () => {
     if (selectedIds.length === issues.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(issues.map(i => i.id));
+      setSelectedIds(issues.map((i) => i.id));
     }
   };
 
   const toggleSelect = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter(i => i !== id));
+      setSelectedIds(selectedIds.filter((i) => i !== id));
     } else {
       setSelectedIds([...selectedIds, id]);
     }
@@ -58,45 +139,73 @@ export const IssueList: React.FC<IssueListProps> = ({ issues, allIssues = [], on
     }
   };
 
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) {
+      return <ArrowUpDown size={13} className="text-slate-300 dark:text-slate-600 shrink-0" />;
+    }
+    return sortDir === 'asc' ? (
+      <ArrowUp size={13} className="text-tawny-port dark:text-rose-400 shrink-0" />
+    ) : (
+      <ArrowDown size={13} className="text-tawny-port dark:text-rose-400 shrink-0" />
+    );
+  };
+
   return (
-    <div className="p-4 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-5">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            All Issues
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Sort, inspect, and batch-update operational records across your workspace.
+          </p>
+        </div>
+        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          {issues.length} {issues.length === 1 ? 'record' : 'records'}
+        </span>
+      </div>
+
+      {/* Bulk Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="mb-6 bg-tawny-port text-white p-4 rounded-xl shadow-lg flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="flex items-center gap-3">
-            <div className="bg-white/20 p-2 rounded-lg">
-              <CheckSquare size={20} />
-            </div>
-            <div>
-              <span className="font-bold text-lg">{selectedIds.length}</span>
-              <span className="ml-2 opacity-90">issues selected</span>
-            </div>
+        <div className="bg-[#0F172A] dark:bg-tawny-port text-white px-4 py-3.5 rounded-xl border border-slate-800 dark:border-rose-900/50 shadow-lg flex flex-col lg:flex-row flex-wrap items-start lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <CheckSquare size={18} className="text-rose-300 dark:text-white" />
+            <span className="text-sm font-semibold tabular-nums">
+              {selectedIds.length} {selectedIds.length === 1 ? 'issue' : 'issues'} selected
+            </span>
           </div>
 
-          <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2 w-full sm:w-auto">
-            <div className="h-8 w-px bg-white/20 mx-2 hidden md:block"></div>
-            
-            <div className="flex flex-wrap items-center gap-2 bg-white/10 p-1 rounded-lg w-full sm:w-auto">
-              <span className="text-xs font-medium uppercase tracking-wider px-2 opacity-70 w-full sm:w-auto">Status</span>
-              {(['draft', 'todo', 'in_progress', 'blocked', 'done'] as IssueStatus[]).map(status => (
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <div className="flex flex-wrap items-center gap-1 bg-white/10 p-1 rounded-lg">
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2 text-white/70">
+                Status
+              </span>
+              {(['draft', 'todo', 'in_progress', 'blocked', 'done'] as IssueStatus[]).map((status) => (
                 <button
                   key={status}
+                  type="button"
                   disabled={isUpdating}
                   onClick={() => handleBulkAction({ status })}
-                  className="px-3 py-1 text-xs font-bold rounded-md hover:bg-white/20 transition-colors capitalize disabled:opacity-50 flex-1 sm:flex-none"
+                  className="px-2.5 py-1 text-xs font-semibold rounded-md hover:bg-white/20 transition-colors capitalize disabled:opacity-50 whitespace-nowrap"
                 >
                   {status.replace('_', ' ')}
                 </button>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 bg-white/10 p-1 rounded-lg w-full sm:w-auto">
-              <span className="text-xs font-medium uppercase tracking-wider px-2 opacity-70 w-full sm:w-auto">Priority</span>
-              {(['low', 'medium', 'high', 'critical'] as IssuePriority[]).map(priority => (
+            <div className="flex flex-wrap items-center gap-1 bg-white/10 p-1 rounded-lg">
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2 text-white/70">
+                Priority
+              </span>
+              {(['low', 'medium', 'high', 'critical'] as IssuePriority[]).map((priority) => (
                 <button
                   key={priority}
+                  type="button"
                   disabled={isUpdating}
                   onClick={() => handleBulkAction({ priority })}
-                  className="px-3 py-1 text-xs font-bold rounded-md hover:bg-white/20 transition-colors capitalize disabled:opacity-50 flex-1 sm:flex-none"
+                  className="px-2.5 py-1 text-xs font-semibold rounded-md hover:bg-white/20 transition-colors capitalize disabled:opacity-50 whitespace-nowrap"
                 >
                   {priority}
                 </button>
@@ -104,209 +213,348 @@ export const IssueList: React.FC<IssueListProps> = ({ issues, allIssues = [], on
             </div>
 
             <button
+              type="button"
               onClick={() => setSelectedIds([])}
-              className="px-4 py-2 text-sm font-medium hover:bg-white/10 rounded-lg transition-colors w-full sm:w-auto text-center mt-2 sm:mt-0"
+              className="px-3 py-1.5 text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-colors whitespace-nowrap"
             >
-              Cancel
+              Clear
             </button>
           </div>
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto smooth-scroll overscroll-x-contain">
-        <table className="w-full text-left border-collapse min-w-[800px]">
-          <thead>
-            <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-sm font-medium">
-              <th className="px-6 py-4 w-12">
-                <button onClick={toggleSelectAll} className="text-slate-400 dark:text-slate-500 hover:text-tawny-port dark:hover:text-tawny-port transition-colors">
-                  {selectedIds.length === issues.length && issues.length > 0 ? <CheckSquare size={20} className="text-tawny-port" /> : <Square size={20} />}
-                </button>
-              </th>
-              <th className="px-6 py-4">Title</th>
-              <th className="px-6 py-4">Type</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-6 py-4">Priority</th>
-              <th className="px-6 py-4">Dependencies</th>
-              <th className="px-6 py-4">Assignee</th>
-              <th className="px-6 py-4">Reporter</th>
-              <th className="px-6 py-4">Logged</th>
-              <th className="px-6 py-4">Created</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-            {issues.map(issue => {
-              const overdue = isOverdue(issue);
-              const deps = resolveDependencies(issue, allIssues.length > 0 ? allIssues : issues);
-              return (
-              <tr 
-                key={issue.id} 
-                className={clsx(
-                  "hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition-colors relative",
-                  selectedIds.includes(issue.id) && "bg-slate-50 dark:bg-slate-700/50",
-                  overdue && "ring-1 ring-inset ring-red-300 dark:ring-red-900/50 bg-red-50/30 dark:bg-red-900/10 z-10"
-                )}
-                onClick={() => onEditIssue(issue)}
+      {/* Empty State vs Data Table */}
+      {sortedIssues.length === 0 ? (
+        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto mb-4">
+            <ListTodo size={22} />
+          </div>
+          <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+            {hasActiveFilters ? 'No issues match your filters' : 'No issues created yet'}
+          </h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
+            {hasActiveFilters
+              ? 'Try clearing or widening one of your search or status filters to see matching records.'
+              : 'Get started by logging your first task, bug report, or ERP operational issue.'}
+          </p>
+          <div className="mt-6 flex items-center justify-center gap-3">
+            {hasActiveFilters && onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
               >
-                <td className="px-6 py-4 relative" onClick={(e) => toggleSelect(issue.id, e)}>
-                  {overdue && <div className="absolute left-0 top-0 bottom-0 w-1 bg-red-400 dark:bg-red-500/80" />}
-                  <button className="text-slate-400 dark:text-slate-500 hover:text-tawny-port dark:hover:text-tawny-port transition-colors">
-                    {selectedIds.includes(issue.id) ? <CheckSquare size={20} className="text-tawny-port" /> : <Square size={20} />}
-                  </button>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="font-medium text-erp-black dark:text-white">{issue.title}</div>
-                    {overdue && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 border border-red-200 dark:border-red-800/50">
-                        Overdue
-                      </span>
-                    )}
-                    {deps.activeBlockersCount > 0 && (
-                      <span 
-                        className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50"
-                        title={`Blocked by: ${deps.blockedBy.filter(b => b.isBlockerActive).map(b => b.targetIssue.title).join(', ')}`}
-                      >
-                        <Lock size={10} className="text-rose-600 dark:text-rose-400" />
-                        Blocked ({deps.activeBlockersCount})
-                      </span>
-                    )}
-                  </div>
-                  {issue.delay_cause && issue.status === 'blocked' && (
-                    <div className="text-xs text-tawny-port dark:text-red-400 mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} />
-                      {issue.delay_cause}
-                    </div>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  <span className={clsx(
-                    "text-xs font-medium px-2 py-1 rounded-md uppercase tracking-wider",
-                    issue.type === 'bug' ? 'bg-tawny-port/10 text-tawny-port dark:bg-tawny-port/20 dark:text-red-400' :
-                    issue.type === 'task' ? 'bg-peru-tan/10 text-peru-tan dark:bg-peru-tan/20 dark:text-amber-400' :
-                    'bg-erp-black/10 text-erp-black dark:bg-slate-700 dark:text-slate-300'
-                  )}>
-                    {issue.type}
-                  </span>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-2">
-                    {issue.status === 'draft' && <FileEdit size={16} className="text-slate-400 dark:text-slate-500" />}
-                    {issue.status === 'todo' && <CircleDashed size={16} className="text-slate-500 dark:text-slate-400" />}
-                    {issue.status === 'in_progress' && <Clock size={16} className="text-peru-tan dark:text-amber-500" />}
-                    {issue.status === 'blocked' && <AlertCircle size={16} className="text-tawny-port dark:text-red-500" />}
-                    {issue.status === 'done' && <CheckCircle2 size={16} className="text-emerald-500" />}
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300 capitalize">
-                      {issue.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                </td>
-
-                <td className="px-6 py-4">
-                  <span className={clsx(
-                    "text-xs font-medium px-2 py-1 rounded-md",
-                    issue.priority === 'critical' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
-                    issue.priority === 'high' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' :
-                    issue.priority === 'medium' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' :
-                    'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
-                  )}>
-                    {issue.priority}
-                  </span>
-                </td>
-
-                <td className="px-6 py-4">
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-[120px]">
-                    {deps.all.length === 0 ? (
-                      <span className="text-xs text-slate-400 dark:text-slate-500 italic">—</span>
+                <RotateCcw size={15} />
+                <span>Clear Filters</span>
+              </button>
+            )}
+            {onCreateIssue && (
+              <button
+                type="button"
+                onClick={onCreateIssue}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-tawny-port hover:bg-tawny-port/90 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+              >
+                <Plus size={16} />
+                <span>New Issue</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto smooth-scroll overscroll-x-contain">
+          <table className="w-full text-left border-collapse min-w-[920px]">
+            <thead>
+              <tr className="bg-slate-50/90 dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
+                <th className="px-4 py-3.5 w-11">
+                  <button
+                    type="button"
+                    onClick={toggleSelectAll}
+                    aria-label={selectedIds.length === issues.length ? 'Deselect all issues' : 'Select all issues'}
+                    className="text-slate-400 dark:text-slate-500 hover:text-tawny-port dark:hover:text-rose-400 transition-colors flex items-center"
+                  >
+                    {selectedIds.length === issues.length && issues.length > 0 ? (
+                      <CheckSquare size={18} className="text-tawny-port dark:text-rose-400" />
                     ) : (
-                      <>
-                        {deps.activeBlockersCount > 0 && (
-                          <span 
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40"
-                            title={`Blocked by: ${deps.blockedBy.filter(b => b.isBlockerActive).map(b => b.targetIssue.title).join(', ')}`}
-                          >
-                            <Lock size={11} className="text-rose-600 dark:text-rose-400" />
-                            {deps.activeBlockersCount} Blocker{deps.activeBlockersCount > 1 ? 's' : ''}
-                          </span>
-                        )}
-                        {deps.hasBlockersResolved && (
-                          <span 
-                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40"
-                            title="All prerequisite tasks have been completed"
-                          >
-                            <CheckCircle2 size={11} className="text-emerald-600 dark:text-emerald-400" />
-                            Resolved
-                          </span>
-                        )}
-                        {deps.blocks.length > 0 && (
-                          <span 
-                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-900/40"
-                            title={`Blocks: ${deps.blocks.map(b => b.targetIssue.title).join(', ')}`}
-                          >
-                            <ArrowRight size={11} className="text-amber-600 dark:text-amber-400" />
-                            Blocks {deps.blocks.length}
-                          </span>
-                        )}
-                        {deps.relatesTo.length > 0 && (
-                          <span 
-                            className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/60"
-                            title={`Related: ${deps.relatesTo.map(r => r.targetIssue.title).join(', ')}`}
-                          >
-                            <Link2 size={11} className="text-slate-400" />
-                            {deps.relatesTo.length}
-                          </span>
-                        )}
-                      </>
+                      <Square size={18} />
                     )}
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  {issue.assigneeName ? (
-                    <div className="flex items-center gap-2">
-                      <Avatar name={issue.assigneeName} src={issue.assigneePhoto} size="sm" />
-                      <span className="text-sm text-slate-700 dark:text-slate-300">{issue.assigneeName}</span>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-slate-400 dark:text-slate-500 italic">Unassigned</span>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  {issue.reporterName ? (
-                    <div className="flex items-center gap-2">
-                      <Avatar name={issue.reporterName} src={issue.reporterPhoto} size="sm" />
-                      <span className="text-sm text-slate-700 dark:text-slate-300">{issue.reporterName}</span>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-slate-700 dark:text-slate-300">N/A</span>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  {(() => {
-                    const loggedHours = roundHours(issue.totalLoggedHours ?? 0);
-                    return (
+                  </button>
+                </th>
+                <th className="px-4 py-3.5" aria-sort={sortField === 'title' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => handleSort('title')}
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider"
+                  >
+                    <span>Title</span>
+                    {renderSortIcon('title')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5">Type</th>
+                <th className="px-4 py-3.5" aria-sort={sortField === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => handleSort('status')}
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider"
+                  >
+                    <span>Status</span>
+                    {renderSortIcon('status')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5" aria-sort={sortField === 'priority' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => handleSort('priority')}
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider"
+                  >
+                    <span>Priority</span>
+                    {renderSortIcon('priority')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5">Dependencies</th>
+                <th className="px-4 py-3.5">Assignee</th>
+                <th className="px-4 py-3.5">Reporter</th>
+                <th
+                  className="px-4 py-3.5 text-right"
+                  aria-sort={sortField === 'logged' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('logged')}
+                    className="inline-flex items-center justify-end gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider ml-auto"
+                  >
+                    <span>Logged</span>
+                    {renderSortIcon('logged')}
+                  </button>
+                </th>
+                <th
+                  className="px-4 py-3.5 text-right"
+                  aria-sort={sortField === 'created_at' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('created_at')}
+                    className="inline-flex items-center justify-end gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors uppercase tracking-wider ml-auto"
+                  >
+                    <span>Created</span>
+                    {renderSortIcon('created_at')}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+              {sortedIssues.map((issue) => {
+                const overdue = isOverdue(issue);
+                const deps = resolveDependencies(issue, allIssues.length > 0 ? allIssues : issues);
+                const loggedHours = roundHours(issue.totalLoggedHours ?? 0);
+                const isSelected = selectedIds.includes(issue.id);
+
+                return (
+                  <tr
+                    key={issue.id}
+                    className={clsx(
+                      'cursor-pointer transition-colors group',
+                      overdue
+                        ? 'bg-rose-50/35 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25'
+                        : isSelected
+                          ? 'bg-slate-50 dark:bg-slate-800/50'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                    )}
+                    onClick={() => onEditIssue(issue)}
+                  >
+                    <td className="px-4 py-3.5" onClick={(e) => toggleSelect(issue.id, e)}>
+                      <button
+                        type="button"
+                        aria-label={isSelected ? `Deselect ${issue.title}` : `Select ${issue.title}`}
+                        className="text-slate-400 dark:text-slate-500 hover:text-tawny-port dark:hover:text-rose-400 transition-colors flex items-center"
+                      >
+                        {isSelected ? (
+                          <CheckSquare size={18} className="text-tawny-port dark:text-rose-400" />
+                        ) : (
+                          <Square size={18} />
+                        )}
+                      </button>
+                    </td>
+
+                    <td className="px-4 py-3.5 max-w-[300px]">
+                      <div className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-tawny-port dark:group-hover:text-rose-300 transition-colors leading-snug">
+                        {issue.title}
+                      </div>
+                      {(overdue || deps.activeBlockersCount > 0 || (issue.delay_cause && issue.status === 'blocked')) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                          {overdue && (
+                            <span className="font-semibold text-rose-700 dark:text-rose-400">
+                              Overdue
+                            </span>
+                          )}
+                          {overdue && deps.activeBlockersCount > 0 && (
+                            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                              ·
+                            </span>
+                          )}
+                          {deps.activeBlockersCount > 0 && (
+                            <span
+                              className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400"
+                              title={`Blocked by: ${deps.blockedBy.filter((b) => b.isBlockerActive).map((b) => b.targetIssue.title).join(', ')}`}
+                            >
+                              <Lock size={10} />
+                              Blocked ({deps.activeBlockersCount})
+                            </span>
+                          )}
+                          {issue.delay_cause && issue.status === 'blocked' && (
+                            <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-400 truncate max-w-[240px]">
+                              <AlertCircle size={11} className="shrink-0" />
+                              <span className="truncate">{issue.delay_cause}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <span
                         className={clsx(
-                          "inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md",
+                          'text-xs font-semibold uppercase tracking-wide',
+                          issue.type === 'bug'
+                            ? 'text-tawny-port dark:text-rose-400'
+                            : issue.type === 'task'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-slate-600 dark:text-slate-400'
+                        )}
+                      >
+                        {issue.type}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {issue.status === 'draft' && <FileEdit size={14} className="text-slate-400 dark:text-slate-500" />}
+                        {issue.status === 'todo' && <CircleDashed size={14} className="text-slate-500 dark:text-slate-400" />}
+                        {issue.status === 'in_progress' && <Clock size={14} className="text-amber-700 dark:text-amber-400" />}
+                        {issue.status === 'blocked' && <AlertCircle size={14} className="text-tawny-port dark:text-rose-400" />}
+                        {issue.status === 'done' && <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />}
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-200 capitalize">
+                          {issue.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span
+                        className={clsx(
+                          'text-xs font-semibold capitalize',
+                          issue.priority === 'critical'
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : issue.priority === 'high'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : issue.priority === 'medium'
+                                ? 'text-slate-700 dark:text-slate-300'
+                                : 'text-slate-400 dark:text-slate-500'
+                        )}
+                      >
+                        {issue.priority}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-[110px]">
+                        {deps.all.length === 0 ? (
+                          <span className="text-slate-300 dark:text-slate-700">—</span>
+                        ) : (
+                          <>
+                            {deps.activeBlockersCount > 0 && (
+                              <span
+                                className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 tabular-nums"
+                                title={`Blocked by: ${deps.blockedBy.filter((b) => b.isBlockerActive).map((b) => b.targetIssue.title).join(', ')}`}
+                              >
+                                <Lock size={11} />
+                                {deps.activeBlockersCount} blocker{deps.activeBlockersCount > 1 ? 's' : ''}
+                              </span>
+                            )}
+                            {deps.hasBlockersResolved && (
+                              <span
+                                className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400"
+                                title="All prerequisite tasks have been completed"
+                              >
+                                <CheckCircle2 size={11} />
+                                Resolved
+                              </span>
+                            )}
+                            {deps.blocks.length > 0 && (
+                              <span
+                                className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-400 tabular-nums"
+                                title={`Blocks: ${deps.blocks.map((b) => b.targetIssue.title).join(', ')}`}
+                              >
+                                <ArrowRight size={11} />
+                                Blocks {deps.blocks.length}
+                              </span>
+                            )}
+                            {deps.relatesTo.length > 0 && (
+                              <span
+                                className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 tabular-nums"
+                                title={`Related: ${deps.relatesTo.map((r) => r.targetIssue.title).join(', ')}`}
+                              >
+                                <Link2 size={11} />
+                                {deps.relatesTo.length}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {issue.assigneeName ? (
+                        <div className="flex items-center gap-2">
+                          <Avatar name={issue.assigneeName} src={issue.assigneePhoto} size="sm" />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                            {issue.assigneeName}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500 italic">
+                          Unassigned
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {issue.reporterName ? (
+                        <div className="flex items-center gap-2">
+                          <Avatar name={issue.reporterName} src={issue.reporterPhoto} size="sm" />
+                          <span className="text-xs text-slate-600 dark:text-slate-400">
+                            {issue.reporterName}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <span
+                        className={clsx(
+                          'inline-flex items-center justify-end gap-1 font-mono text-xs tabular-nums',
                           loggedHours > 0
-                            ? "bg-tawny-port/10 text-tawny-port dark:bg-tawny-port/20 dark:text-rose-300"
-                            : "text-slate-400 dark:text-slate-500"
+                            ? 'text-tawny-port dark:text-rose-300 font-semibold'
+                            : 'text-slate-400 dark:text-slate-500'
                         )}
                         title={loggedHours > 0 ? formatHoursBreakdown(loggedHours) : 'No time logged yet'}
                       >
                         <Timer size={12} />
                         {formatLoggedHours(loggedHours)}
                       </span>
-                    );
-                  })()}
-                </td>
-                <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                  {format(new Date(issue.created_at), 'MMM d, yyyy')}
-                </td>
-              </tr>
-            );
-          })}
-          </tbody>
-        </table>
-      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {format(new Date(issue.created_at), 'MMM d, yyyy')}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };
