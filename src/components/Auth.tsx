@@ -620,7 +620,9 @@ export const Auth: React.FC = () => {
         )}
       </button>
       {loginError && (
-        <p className="text-xs text-red-600 dark:text-red-400 font-medium animate-pulse">{loginError}</p>
+        <p role="alert" className="text-xs text-rose-700 dark:text-rose-400 font-medium text-center max-w-xs">
+          {loginError}
+        </p>
       )}
     </div>
   );

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { UserProfile, UserRole } from '../types';
 import * as api from '../services/api';
 import { Avatar } from './Avatar';
-import { Mail } from 'lucide-react';
+import { Mail, ShieldAlert, Users } from 'lucide-react';
 
 interface UsersManagementProps {
   currentUserProfile: UserProfile;
@@ -11,6 +11,7 @@ interface UsersManagementProps {
 export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserProfile }) => {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetchUsers();
@@ -18,96 +19,181 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
 
   const fetchUsers = async () => {
     setIsLoading(true);
+    setErrorMsg(null);
     try {
       const allUsers = await api.getAllUserProfiles();
       setUsers(allUsers);
     } catch (err) {
       console.error('Failed to fetch users', err);
+      setErrorMsg('Unable to load workspace members right now.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleRoleChange = async (uid: string, newRole: UserRole) => {
-    const userToUpdate = users.find(u => u.uid === uid);
+    const userToUpdate = users.find((u) => u.uid === uid);
     if (!userToUpdate) return;
-    
-    // Optimistic update
-    setUsers(users.map(u => u.uid === uid ? { ...u, role: newRole } : u));
-    
+
+    setUsers(users.map((u) => (u.uid === uid ? { ...u, role: newRole } : u)));
+
     try {
       await api.updateUserProfile({ ...userToUpdate, role: newRole });
     } catch (err) {
       console.error('Failed to update user role', err);
-      // Revert optimistic update
+      setErrorMsg('Could not update role. Changes were reverted.');
       fetchUsers();
     }
   };
 
+  const roleSummary = useMemo(() => {
+    const admins = users.filter((u) => u.role === 'Admin').length;
+    const managers = users.filter((u) => u.role === 'Manager').length;
+    return { total: users.length, admins, managers };
+  }, [users]);
+
   if (currentUserProfile.role !== 'Admin') {
     return (
-      <div className="flex-1 p-4 lg:p-8 pt-6 flex flex-col items-center justify-center text-slate-500">
-        <h2 className="text-xl font-bold mb-2">Access Denied</h2>
-        <p>You need Admin privileges to view this page.</p>
+      <div className="p-6 lg:p-12 max-w-lg mx-auto text-center">
+        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert size={22} />
+        </div>
+        <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+          Admin access required
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+          Only workspace administrators can view and modify member permissions.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 p-4 lg:p-8 pt-6 flex flex-col h-[calc(100vh-73px)]">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">User Management</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Manage user roles and permissions</p>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            User Management
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Assign workspace roles and inspect notification routing addresses.
+          </p>
+        </div>
+        {!isLoading && (
+          <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {roleSummary.total} {roleSummary.total === 1 ? 'member' : 'members'} · {roleSummary.admins}{' '}
+            {roleSummary.admins === 1 ? 'admin' : 'admins'}
+          </span>
+        )}
       </div>
-      
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-medium text-rose-800 dark:text-rose-300"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         {isLoading ? (
-          <div className="p-8 justify-center flex">
-             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-tawny-port"></div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {[1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="px-5 py-4 flex items-center justify-between gap-4 animate-pulse"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-4 w-36 bg-slate-200 dark:bg-slate-800 rounded" />
+                </div>
+                <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800/70 rounded hidden sm:block" />
+                <div className="h-8 w-28 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+              </div>
+            ))}
+          </div>
+        ) : users.length === 0 ? (
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <Users size={22} />
+            </div>
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              No members found
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Workspace accounts will appear here after users sign in.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto smooth-scroll overscroll-x-contain">
-            <table className="w-full text-left text-sm text-slate-600 dark:text-slate-400">
-              <thead className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/50 uppercase border-b border-slate-200 dark:border-slate-700">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">User</th>
-                  <th className="px-6 py-4 font-semibold">Email</th>
-                  <th className="px-6 py-4 font-semibold">Role</th>
+            <table className="w-full text-left text-sm border-collapse min-w-[600px]">
+              <thead>
+                <tr className="bg-slate-50/90 dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="px-5 py-3.5">Member</th>
+                  <th className="px-5 py-3.5">Email</th>
+                  <th className="px-5 py-3.5 text-right">Role</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                {users.map(u => (
-                  <tr key={u.uid} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <Avatar src={u.photoURL || null} name={u.displayName} size="sm" className="w-8 h-8 text-xs" />
-                        <span className="font-medium text-slate-900 dark:text-slate-100">{u.displayName}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
-                        <span className="text-slate-700 dark:text-slate-300 font-mono text-xs">{u.email}</span>
-                        {u.notificationEmail && u.notificationEmail !== u.email && (
-                          <span className="text-[11px] text-tawny-port font-medium flex items-center gap-1 mt-0.5" title="Notifications routed to this email">
-                            <Mail size={11} /> {u.notificationEmail}
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {users.map((u) => {
+                  const isSelf = u.uid === currentUserProfile.uid;
+                  return (
+                    <tr
+                      key={u.uid}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Avatar
+                            src={u.photoURL || null}
+                            name={u.displayName}
+                            size="sm"
+                            className="w-8 h-8 text-xs shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <span className="font-medium text-slate-900 dark:text-slate-100 block truncate">
+                              {u.displayName}
+                              {isSelf && (
+                                <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-slate-500">
+                                  (You)
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex flex-col">
+                          <span className="text-slate-700 dark:text-slate-300 font-mono text-xs">
+                            {u.email}
                           </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <select
-                        value={u.role || 'Developer'}
-                        onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
-                        disabled={u.uid === currentUserProfile.uid}
-                        className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-tawny-port focus:border-tawny-port outline-none text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 disabled:opacity-50"
-                      >
-                        <option value="Admin">Admin</option>
-                        <option value="Manager">Manager</option>
-                        <option value="Developer">Developer</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                          {u.notificationEmail && u.notificationEmail !== u.email && (
+                            <span
+                              className="text-[11px] text-tawny-port dark:text-rose-300 font-medium flex items-center gap-1 mt-0.5"
+                              title="Notifications routed to this email"
+                            >
+                              <Mail size={11} /> {u.notificationEmail}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <select
+                          aria-label={`Role for ${u.displayName}`}
+                          value={u.role || 'Developer'}
+                          onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
+                          disabled={isSelf}
+                          className="h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-tawny-port/20 focus:border-tawny-port outline-none text-xs font-semibold bg-white dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <option value="Admin">Admin</option>
+                          <option value="Manager">Manager</option>
+                          <option value="Developer">Developer</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

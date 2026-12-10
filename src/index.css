@@ -3,9 +3,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-tawny-port: #74253A;
-  --color-peru-tan: #7B5203;
-  --color-erp-black: #0F172A;
+  --color-tawny-port: oklch(36.5% 0.115 3.5);
+  --color-peru-tan: oklch(46% 0.115 72);
+  --color-erp-black: oklch(20% 0.018 262);
 
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
@@ -14,29 +14,33 @@
 
 @layer base {
   :root {
-    --color-canvas: #F8FAFC;
-    --color-bg: #FFFFFF;
-    --color-surface-muted: #F1F5F9;
-    --color-border: #E2E8F0;
-    --color-text: #0F172A;
-    --color-text-muted: #475569;
-    --color-chart-1: #74253A;
-    --color-chart-2: #B45309;
-    --color-chart-3: #334155;
-    --color-chart-4: #16A34A;
+    color-scheme: light;
+    /* Brand-tinted cool-plum neutral scale in perceptual OKLCH (chroma 0.004–0.008) */
+    --color-canvas: oklch(98.2% 0.004 345);
+    --color-bg: oklch(99.6% 0.002 345);
+    --color-surface-muted: oklch(95.8% 0.006 345);
+    --color-border: oklch(90.5% 0.008 265);
+    --color-text: oklch(20.5% 0.016 262);
+    --color-text-muted: oklch(48.5% 0.016 262);
+    --color-chart-1: oklch(36.5% 0.115 3.5);
+    --color-chart-2: oklch(57% 0.145 58);
+    --color-chart-3: oklch(42% 0.024 260);
+    --color-chart-4: oklch(58% 0.145 148);
   }
 
   .dark {
-    --color-canvas: #0B1120;
-    --color-bg: #111827;
-    --color-surface-muted: #1E293B;
-    --color-border: #1F2937;
-    --color-text: #F8FAFC;
-    --color-text-muted: #94A3B8;
-    --color-chart-1: #C85370;
-    --color-chart-2: #D97706;
-    --color-chart-3: #94A3B8;
-    --color-chart-4: #22C55E;
+    color-scheme: dark;
+    /* Deep tinted charcoal-indigo surfaces in OKLCH (no pure #000) */
+    --color-canvas: oklch(16.5% 0.018 265);
+    --color-bg: oklch(20.5% 0.016 265);
+    --color-surface-muted: oklch(26% 0.018 265);
+    --color-border: oklch(29% 0.018 265);
+    --color-text: oklch(96.5% 0.005 345);
+    --color-text-muted: oklch(70% 0.015 262);
+    --color-chart-1: oklch(61% 0.145 3.5);
+    --color-chart-2: oklch(72% 0.155 68);
+    --color-chart-3: oklch(70% 0.018 260);
+    --color-chart-4: oklch(68% 0.155 148);
   }
 
   html {
@@ -48,8 +52,19 @@
   }
 
   body {
-    @apply bg-[#F8FAFC] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: oklch(36.5% 0.115 3.5 / 0.18);
+    color: inherit;
+  }
+
+  .dark ::selection {
+    background-color: oklch(61% 0.145 3.5 / 0.35);
+    color: oklch(98% 0.004 345);
   }
 
   .dark body {
