@@ -41,7 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/50 z-40 lg:hidden backdrop-blur-[2px] transition-opacity"
+          className="fixed inset-0 bg-slate-950/55 z-40 lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -50,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside
         aria-label="Primary navigation"
         className={clsx(
-          'fixed inset-y-0 left-0 w-64 bg-[#0F172A] dark:bg-[#090E1A] text-slate-300 border-r border-slate-800/80 flex flex-col h-full z-50 transition-transform duration-200 ease-out lg:relative lg:translate-x-0 shrink-0',
+          'fixed inset-y-0 left-0 w-64 bg-[#0F172A] dark:bg-[#090E1A] text-slate-300 border-r border-slate-800/80 flex flex-col h-full z-50 transition-transform duration-200 ease-out transform-gpu lg:relative lg:translate-x-0 shrink-0',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >

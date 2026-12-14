@@ -669,7 +669,7 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
       {/* Hardened Document Inspector Modal */}
       {inspectedDoc && (
         <div
-          className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-slate-950/60 sm:backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setInspectedDoc(null)}
         >
           <div

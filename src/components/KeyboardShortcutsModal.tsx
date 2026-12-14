@@ -82,7 +82,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
 
   return (
     <div
-      className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-slate-950/60 sm:backdrop-blur-xs flex items-center justify-center p-4 z-50"
       onClick={onClose}
     >
       <div

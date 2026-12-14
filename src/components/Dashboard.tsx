@@ -71,12 +71,15 @@ const CustomChartTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({
+export const Dashboard: React.FC<DashboardProps> = React.memo(({
   issues,
   onEditIssue,
   onCreateIssue,
   onNavigateView,
 }) => {
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches);
   const stats = useMemo(() => {
     const total = issues.length;
     const blocked = issues.filter((i) => i.status === 'blocked').length;
@@ -316,7 +319,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
                       content={<CustomChartTooltip />}
                     />
-                    <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                    <Bar
+                      dataKey="value"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={44}
+                      isAnimationActive={!isCoarsePointer}
+                      animationDuration={280}
+                    >
                       {statusData.map((entry, idx) => (
                         <Cell
                           key={entry.name}
@@ -353,6 +362,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       dataKey="value"
                       stroke="var(--color-bg)"
                       strokeWidth={2}
+                      isAnimationActive={!isCoarsePointer}
+                      animationDuration={280}
                     >
                       {typeData.map((entry, index) => (
                         <Cell
@@ -540,7 +551,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       )}
     </div>
   );
-};
+});
 
 interface KpiCardProps {
   label: string;

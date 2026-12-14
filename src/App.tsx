@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { clsx } from 'clsx';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
@@ -238,27 +238,57 @@ export default function App() {
     }, 3600);
   };
 
-  const filteredIssues = issues.filter(issue => {
-    const matchesSearch = 
-      issue.title.toLowerCase().includes(filters.search.toLowerCase()) ||
-      (issue.description?.toLowerCase().includes(filters.search.toLowerCase()) ?? false);
-    
-    const matchesAssignee = !filters.assignee || 
-      (issue.assigneeName?.toLowerCase().includes(filters.assignee.toLowerCase()) ?? false);
-    
-    const matchesReporter = !filters.reporter || 
-      (issue.reporterName?.toLowerCase().includes(filters.reporter.toLowerCase()) ?? false);
-    
-    const matchesStatus = !filters.status || issue.status === filters.status;
-    const matchesPriority = !filters.priority || issue.priority === filters.priority;
-    const matchesType = !filters.type || issue.type === filters.type;
-    
-    const issueDate = new Date(issue.created_at).getTime();
-    const matchesStartDate = !filters.startDate || issueDate >= new Date(filters.startDate).getTime();
-    const matchesEndDate = !filters.endDate || issueDate <= new Date(filters.endDate).setHours(23, 59, 59, 999);
-    
-    return matchesSearch && matchesAssignee && matchesReporter && matchesStatus && matchesPriority && matchesType && matchesStartDate && matchesEndDate;
-  });
+  const filteredIssues = useMemo(() => {
+    const searchLower = filters.search.trim().toLowerCase();
+    const assigneeLower = filters.assignee.toLowerCase();
+    const reporterLower = filters.reporter.toLowerCase();
+    const startMs = filters.startDate ? new Date(filters.startDate).getTime() : null;
+    const endMs = filters.endDate ? new Date(filters.endDate).setHours(23, 59, 59, 999) : null;
+
+    return issues.filter((issue) => {
+      if (searchLower) {
+        const matchesTitle = issue.title.toLowerCase().includes(searchLower);
+        const matchesDesc = issue.description?.toLowerCase().includes(searchLower) ?? false;
+        if (!matchesTitle && !matchesDesc) return false;
+      }
+
+      if (assigneeLower && !(issue.assigneeName?.toLowerCase().includes(assigneeLower) ?? false)) {
+        return false;
+      }
+
+      if (reporterLower && !(issue.reporterName?.toLowerCase().includes(reporterLower) ?? false)) {
+        return false;
+      }
+
+      if (filters.status && issue.status !== filters.status) return false;
+      if (filters.priority && issue.priority !== filters.priority) return false;
+      if (filters.type && issue.type !== filters.type) return false;
+
+      if (startMs !== null || endMs !== null) {
+        const issueDate = new Date(issue.created_at).getTime();
+        if (startMs !== null && issueDate < startMs) return false;
+        if (endMs !== null && issueDate > endMs) return false;
+      }
+
+      return true;
+    });
+  }, [issues, filters]);
+
+  const sidebarIssueCounts = useMemo(
+    () => ({
+      total: issues.length,
+      open: issues.filter((i) => i.status !== 'done').length,
+      blocked: issues.filter((i) => i.status === 'blocked').length,
+    }),
+    [issues]
+  );
+
+  const hasActiveFilters = useMemo(
+    () => Object.values(filters).some((v) => Boolean(v)),
+    [filters]
+  );
+
+  const handleClearFilters = useCallback(() => setFilters(initialFilters), []);
 
   const handleExportToExcel = () => {
     const exportData = filteredIssues.map(issue => ({
@@ -450,16 +480,8 @@ export default function App() {
             ? 'Issue List'
             : 'Dashboard';
 
-  const sidebarIssueCounts = {
-    total: issues.length,
-    open: issues.filter((i) => i.status !== 'done').length,
-    blocked: issues.filter((i) => i.status === 'blocked').length,
-  };
-
-  const hasActiveFilters = Object.values(filters).some((v) => Boolean(v));
-
   return (
-    <div className="flex h-screen bg-[#F8FAFC] dark:bg-[#0B1120] font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="flex h-[100dvh] bg-[#F8FAFC] dark:bg-[#0B1120] font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       <Sidebar 
         currentView={currentView} 
         onViewChange={setCurrentView} 
@@ -471,7 +493,7 @@ export default function App() {
       />
       
       <main className="flex-1 flex flex-col relative h-full overflow-hidden min-w-0">
-        <header className="h-16 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xs border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 shrink-0 gap-4">
+        <header className="h-16 bg-white dark:bg-[#111827] border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 shrink-0 gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button 
               type="button"
@@ -550,7 +572,7 @@ export default function App() {
                   <FilterBar
                     filters={filters}
                     onFilterChange={setFilters}
-                    onClearFilters={() => setFilters(initialFilters)}
+                    onClearFilters={handleClearFilters}
                   />
                 </div>
               )}
@@ -580,7 +602,7 @@ export default function App() {
                   onBulkUpdate={handleBulkUpdate}
                   onCreateIssue={() => openNewIssueModal()}
                   hasActiveFilters={hasActiveFilters}
-                  onClearFilters={() => setFilters(initialFilters)}
+                  onClearFilters={handleClearFilters}
                 />
               )}
               {currentView === 'users' && userProfile && (

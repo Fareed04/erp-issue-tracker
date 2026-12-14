@@ -212,7 +212,8 @@ function stepAnimation(el: HTMLElement, timestamp: number) {
 
 export function initSmoothScrolling(): () => void {
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReducedMotion) {
+  const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches;
+  if (prefersReducedMotion || isCoarsePointer) {
     return () => {};
   }
 

@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Issue, IssueStatus } from '../types';
-import { motion } from 'motion/react';
 import { clsx } from 'clsx';
 import { format } from 'date-fns';
 import {
@@ -23,7 +22,8 @@ import {
   DragOverlay,
   useSensor,
   useSensors,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   DragEndEvent,
   DragStartEvent,
   useDraggable,
@@ -75,7 +75,7 @@ function formatAssignmentDateTime(isoTimestamp: string, nowMs: number): string {
   return format(date, sameYear ? 'MMM d, h:mm a' : 'MMM d, yyyy · h:mm a');
 }
 
-function IssueCard({
+const IssueCard = React.memo(function IssueCard({
   issue,
   allIssues = [],
   onClick,
@@ -88,7 +88,7 @@ function IssueCard({
   isOverlay?: boolean;
   nowMs?: number;
 }) {
-  const deps = resolveDependencies(issue, allIssues);
+  const deps = useMemo(() => resolveDependencies(issue, allIssues), [issue, allIssues]);
   const isAssigned = Boolean(issue.assigneeUid || issue.assigneeName);
   const referenceTimestamp = isAssigned ? (issue.assignedAt || issue.created_at) : issue.created_at;
   const formattedTimestamp = formatAssignmentDateTime(referenceTimestamp, nowMs);
@@ -258,14 +258,14 @@ function IssueCard({
       </div>
     </div>
   );
-}
+});
 
-const DraggableIssue: React.FC<{
+const DraggableIssue = React.memo<{
   issue: Issue;
   allIssues?: Issue[];
   onEditIssue: (i: Issue) => void;
   nowMs: number;
-}> = ({ issue, allIssues = [], onEditIssue, nowMs }) => {
+}>(function DraggableIssue({ issue, allIssues = [], onEditIssue, nowMs }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: issue.id,
     data: issue,
@@ -281,15 +281,11 @@ const DraggableIssue: React.FC<{
   }
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16 }}
+    <div
       ref={setNodeRef}
       {...listeners}
       {...attributes}
-      className="touch-none"
+      className="touch-manipulation"
     >
       <IssueCard
         issue={issue}
@@ -297,9 +293,9 @@ const DraggableIssue: React.FC<{
         onClick={() => onEditIssue(issue)}
         nowMs={nowMs}
       />
-    </motion.div>
+    </div>
   );
-};
+});
 
 function DroppableColumn({
   id,
@@ -338,7 +334,7 @@ function DroppableColumn({
       )}
     >
       {swimlaneBy === 'none' && (
-        <div className="px-4 py-3.5 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 shrink-0 rounded-t-xl sticky top-0 z-10 bg-slate-100/90 dark:bg-[#0F172A]/95 backdrop-blur-sm">
+        <div className="px-4 py-3.5 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 shrink-0 rounded-t-xl sticky top-0 z-10 bg-slate-100 dark:bg-[#0F172A]">
           <div className="flex items-center gap-2 min-w-0">
             <Icon size={16} className={clsx(column.color, 'shrink-0')} />
             <h3 className="font-display text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
@@ -382,7 +378,7 @@ function DroppableColumn({
   );
 }
 
-export const Board: React.FC<BoardProps> = ({
+export const Board: React.FC<BoardProps> = React.memo(({
   issues,
   allIssues = [],
   onUpdateStatus,
@@ -434,9 +430,15 @@ export const Board: React.FC<BoardProps> = ({
   }, [issues, swimlaneBy]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: {
         distance: 5,
+      },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 220,
+        tolerance: 8,
       },
     })
   );
@@ -560,7 +562,7 @@ export const Board: React.FC<BoardProps> = ({
             )}
           >
             {swimlaneBy !== 'none' && (
-              <div className="flex gap-4 sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-[#0B1120]/95 backdrop-blur-sm pt-2 pb-2 -mt-2 transform-gpu">
+              <div className="flex gap-4 sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#0B1120] pt-2 pb-2 -mt-2">
                 {COLUMNS.map((column) => {
                   const Icon = column.icon;
                   return (
@@ -633,4 +635,4 @@ export const Board: React.FC<BoardProps> = ({
       )}
     </DndContext>
   );
-};
+});

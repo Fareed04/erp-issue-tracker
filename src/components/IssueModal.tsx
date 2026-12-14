@@ -381,7 +381,7 @@ export const IssueModal: React.FC<IssueModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-950/60 sm:backdrop-blur-xs z-50 flex items-center justify-center p-4"
       onClick={() => {
         if (!showDeleteConfirm) onClose();
       }}

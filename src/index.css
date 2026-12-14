@@ -100,14 +100,10 @@
   a[href],
   select:not(:disabled) {
     cursor: pointer;
+    touch-action: manipulation;
   }
 
-  /* Touch momentum scrolling */
-  * {
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Sleek, hardware-accelerated smooth scrollbars */
+  /* Sleek scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -136,20 +132,19 @@
   }
 
   /* Firefox scrollbar styling */
-  * {
+  .smooth-scroll {
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   }
 
-  .dark * {
+  .dark .smooth-scroll {
     scrollbar-color: rgba(148, 163, 184, 0.2) transparent;
   }
 }
 
-/* Hardware-accelerated scroll containers (wheel interpolation handled smoothly in JS) */
+/* Native momentum scrolling on touch devices without excessive GPU layer allocation */
 .smooth-scroll {
   -webkit-overflow-scrolling: touch;
-  will-change: scroll-position;
 }
 
 .tabular-nums {

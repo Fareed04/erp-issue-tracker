@@ -63,7 +63,7 @@ interface IssueListProps {
   onClearFilters?: () => void;
 }
 
-export const IssueList: React.FC<IssueListProps> = ({
+export const IssueList: React.FC<IssueListProps> = React.memo(({
   issues,
   allIssues = [],
   onEditIssue,
@@ -557,4 +557,4 @@ export const IssueList: React.FC<IssueListProps> = ({
       )}
     </div>
   );
-};
+});
