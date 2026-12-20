@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { clsx } from 'clsx';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
@@ -56,6 +56,33 @@ export default function App() {
   const [defaultNewIssueType, setDefaultNewIssueType] = useState<IssueType | undefined>(undefined);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const [isFilterBarCollapsed, setIsFilterBarCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('erp-filterbar-collapsed');
+      if (saved !== null) return saved === 'true';
+    } catch {
+      // Ignore storage errors
+    }
+    return typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+  });
+  const currentViewRef = useRef(currentView);
+
+  useEffect(() => {
+    currentViewRef.current = currentView;
+  }, [currentView]);
+
+  const toggleFilterBarCollapsed = useCallback(() => {
+    setIsFilterBarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('erp-filterbar-collapsed', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const cleanupSmoothScroll = initSmoothScrolling();
     return cleanupSmoothScroll;
@@ -91,11 +118,14 @@ export default function App() {
         if (searchInput) {
           searchInput.focus();
         } else {
-          setCurrentView('list');
+          setIsFilterBarCollapsed(false);
+          if (currentViewRef.current !== 'dashboard' && currentViewRef.current !== 'list') {
+            setCurrentView('list');
+          }
           window.requestAnimationFrame(() => {
             window.setTimeout(() => {
               document.getElementById('search-issues-input')?.focus();
-            }, 50);
+            }, 60);
           });
         }
       }
@@ -568,11 +598,13 @@ export default function App() {
           ) : (
             <div className={clsx("max-w-[1600px] mx-auto w-full", currentView === 'board' && "flex-1 flex flex-col h-full overflow-hidden")}>
               {(currentView === 'list' || currentView === 'dashboard') && (
-                <div className="px-4 lg:px-8 pt-6">
+                <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 max-w-[1440px] mx-auto">
                   <FilterBar
                     filters={filters}
                     onFilterChange={setFilters}
                     onClearFilters={handleClearFilters}
+                    isCollapsed={isFilterBarCollapsed}
+                    onToggleCollapse={toggleFilterBarCollapsed}
                   />
                 </div>
               )}
