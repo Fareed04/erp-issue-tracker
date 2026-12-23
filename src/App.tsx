@@ -98,7 +98,9 @@ export default function App() {
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
-        target?.isContentEditable
+        target?.isContentEditable ||
+        (target?.getAttribute('role') === 'combobox' && target.getAttribute('aria-expanded') === 'true') ||
+        Boolean(target?.closest('[role="listbox"]'))
       ) {
         return;
       }

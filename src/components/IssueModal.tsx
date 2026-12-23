@@ -35,6 +35,7 @@ import { auth } from '../firebase';
 import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
 import { IssueActivityLog, buildUnifiedActivityTimeline } from './IssueActivityLog';
+import { CustomSelect } from './CustomSelect';
 
 interface IssueModalProps {
   isOpen: boolean;
@@ -1029,18 +1030,20 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     >
                       Type
                     </label>
-                    <select
+                    <CustomSelect
                       id="issue-type-select"
                       value={formData.type}
-                      onChange={(e) =>
-                        setFormData({ ...formData, type: e.target.value as IssueType })
+                      onChange={(val) =>
+                        setFormData({ ...formData, type: val as IssueType })
                       }
-                      className={inputBaseClass}
-                    >
-                      <option value="task">Task</option>
-                      <option value="bug">Bug</option>
-                      <option value="issue">Issue</option>
-                    </select>
+                      variant="field"
+                      ariaLabel="Issue type"
+                      options={[
+                        { value: 'task', label: 'Task', dotClassName: 'bg-sky-500' },
+                        { value: 'bug', label: 'Bug', dotClassName: 'bg-rose-500' },
+                        { value: 'issue', label: 'Issue', dotClassName: 'bg-amber-500' },
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -1050,20 +1053,22 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     >
                       Status
                     </label>
-                    <select
+                    <CustomSelect
                       id="issue-status-select"
                       value={formData.status}
-                      onChange={(e) =>
-                        setFormData({ ...formData, status: e.target.value as IssueStatus })
+                      onChange={(val) =>
+                        setFormData({ ...formData, status: val as IssueStatus })
                       }
-                      className={inputBaseClass}
-                    >
-                      <option value="draft">Draft</option>
-                      <option value="todo">To Do</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="blocked">Blocked</option>
-                      <option value="done">Done</option>
-                    </select>
+                      variant="field"
+                      ariaLabel="Issue status"
+                      options={[
+                        { value: 'draft', label: 'Draft', dotClassName: 'bg-slate-400' },
+                        { value: 'todo', label: 'To Do', dotClassName: 'bg-sky-500' },
+                        { value: 'in_progress', label: 'In Progress', dotClassName: 'bg-amber-500' },
+                        { value: 'blocked', label: 'Blocked', dotClassName: 'bg-rose-500' },
+                        { value: 'done', label: 'Done', dotClassName: 'bg-emerald-500' },
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -1073,19 +1078,21 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     >
                       Priority
                     </label>
-                    <select
+                    <CustomSelect
                       id="issue-priority-select"
                       value={formData.priority}
-                      onChange={(e) =>
-                        setFormData({ ...formData, priority: e.target.value as IssuePriority })
+                      onChange={(val) =>
+                        setFormData({ ...formData, priority: val as IssuePriority })
                       }
-                      className={inputBaseClass}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="critical">Critical</option>
-                    </select>
+                      variant="field"
+                      ariaLabel="Issue priority"
+                      options={[
+                        { value: 'low', label: 'Low', dotClassName: 'bg-slate-400' },
+                        { value: 'medium', label: 'Medium', dotClassName: 'bg-sky-500' },
+                        { value: 'high', label: 'High', dotClassName: 'bg-amber-500' },
+                        { value: 'critical', label: 'Critical', dotClassName: 'bg-rose-600' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -1097,19 +1104,20 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     >
                       Assignee
                     </label>
-                    <select
+                    <CustomSelect
                       id="issue-assignee-select"
                       value={formData.assigneeUid}
-                      onChange={(e) => handleAssigneeChange(e.target.value)}
-                      className={inputBaseClass}
-                    >
-                      <option value="">Unassigned</option>
-                      {users.map((u) => (
-                        <option key={u.uid} value={u.uid}>
-                          {u.displayName}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleAssigneeChange(val)}
+                      variant="field"
+                      ariaLabel="Issue assignee"
+                      options={[
+                        { value: '', label: 'Unassigned' },
+                        ...users.map((u) => ({
+                          value: u.uid,
+                          label: u.displayName,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -1186,41 +1194,48 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                             className="p-3 bg-slate-50/70 dark:bg-[#0F172A]/70 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2"
                           >
                             <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                              <select
-                                aria-label="Dependency type"
-                                value={link.type === 'is_blocked_by' ? 'blocked_by' : link.type}
-                                onChange={(e) => {
-                                  const newLinks = [...formData.links];
-                                  newLinks[index].type = e.target.value;
-                                  setFormData({ ...formData, links: newLinks });
-                                }}
-                                className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none bg-white dark:bg-[#0B1120] text-sm font-medium sm:w-40 text-slate-800 dark:text-slate-200"
-                              >
-                                <option value="blocked_by">Blocked by</option>
-                                <option value="blocks">Blocks</option>
-                                <option value="relates_to">Relates to</option>
-                              </select>
+                              <div className="sm:w-40 shrink-0">
+                                <CustomSelect
+                                  ariaLabel="Dependency type"
+                                  value={link.type === 'is_blocked_by' ? 'blocked_by' : link.type}
+                                  onChange={(val) => {
+                                    const newLinks = [...formData.links];
+                                    newLinks[index].type = val;
+                                    setFormData({ ...formData, links: newLinks });
+                                  }}
+                                  variant="field"
+                                  className="font-medium"
+                                  options={[
+                                    { value: 'blocked_by', label: 'Blocked by' },
+                                    { value: 'blocks', label: 'Blocks' },
+                                    { value: 'relates_to', label: 'Relates to' },
+                                  ]}
+                                />
+                              </div>
 
-                              <select
-                                aria-label="Target issue"
-                                value={link.targetIssueId}
-                                onChange={(e) => {
-                                  const newLinks = [...formData.links];
-                                  newLinks[index].targetIssueId = e.target.value;
-                                  setFormData({ ...formData, links: newLinks });
-                                }}
-                                className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none bg-white dark:bg-[#0B1120] flex-1 text-sm text-slate-800 dark:text-slate-200"
-                              >
-                                <option value="">Select an issue...</option>
-                                {allIssues
-                                  .filter((i) => i.id !== issue?.id)
-                                  .map((i) => (
-                                    <option key={i.id} value={i.id}>
-                                      [{i.status.toUpperCase().replace('_', ' ')}] {i.title}
-                                      {i.assigneeName ? ` (${i.assigneeName})` : ''}
-                                    </option>
-                                  ))}
-                              </select>
+                              <div className="flex-1 min-w-0">
+                                <CustomSelect
+                                  ariaLabel="Target issue"
+                                  value={link.targetIssueId}
+                                  onChange={(val) => {
+                                    const newLinks = [...formData.links];
+                                    newLinks[index].targetIssueId = val;
+                                    setFormData({ ...formData, links: newLinks });
+                                  }}
+                                  variant="field"
+                                  placeholder="Select an issue..."
+                                  options={[
+                                    { value: '', label: 'Select an issue...' },
+                                    ...allIssues
+                                      .filter((i) => i.id !== issue?.id)
+                                      .map((i) => ({
+                                        value: i.id,
+                                        label: `[${i.status.toUpperCase().replace('_', ' ')}] ${i.title}`,
+                                        meta: i.assigneeName || undefined,
+                                      })),
+                                  ]}
+                                />
+                              </div>
 
                               <button
                                 type="button"

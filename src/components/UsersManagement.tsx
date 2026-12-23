@@ -3,6 +3,7 @@ import { UserProfile, UserRole } from '../types';
 import * as api from '../services/api';
 import { Avatar } from './Avatar';
 import { Mail, ShieldAlert, Users } from 'lucide-react';
+import { CustomSelect } from './CustomSelect';
 
 interface UsersManagementProps {
   currentUserProfile: UserProfile;
@@ -179,17 +180,22 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <select
-                          aria-label={`Role for ${u.displayName}`}
-                          value={u.role || 'Developer'}
-                          onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
-                          disabled={isSelf}
-                          className="h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-tawny-port/20 focus:border-tawny-port outline-none text-xs font-semibold bg-white dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <option value="Admin">Admin</option>
-                          <option value="Manager">Manager</option>
-                          <option value="Developer">Developer</option>
-                        </select>
+                        <div className="inline-block w-32 text-left">
+                          <CustomSelect
+                            ariaLabel={`Role for ${u.displayName}`}
+                            value={u.role || 'Developer'}
+                            onChange={(val) => handleRoleChange(u.uid, val as UserRole)}
+                            disabled={isSelf}
+                            variant="inline"
+                            align="right"
+                            menuMinWidth={148}
+                            options={[
+                              { value: 'Admin', label: 'Admin', dotClassName: 'bg-tawny-port dark:bg-rose-400' },
+                              { value: 'Manager', label: 'Manager', dotClassName: 'bg-amber-500' },
+                              { value: 'Developer', label: 'Developer', dotClassName: 'bg-sky-500' },
+                            ]}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );

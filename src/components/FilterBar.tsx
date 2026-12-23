@@ -16,6 +16,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import * as api from '../services/api';
+import { CustomSelect, SelectOption } from './CustomSelect';
 
 interface FilterBarProps {
   filters: FilterOptions;
@@ -24,6 +25,30 @@ interface FilterBarProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
 }
+
+const TYPE_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All Types' },
+  { value: 'task', label: 'Tasks', dotClassName: 'bg-sky-500' },
+  { value: 'bug', label: 'Bugs', dotClassName: 'bg-rose-500' },
+  { value: 'issue', label: 'Issues', dotClassName: 'bg-amber-500' },
+];
+
+const STATUS_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All Statuses' },
+  { value: 'draft', label: 'Draft', dotClassName: 'bg-slate-400' },
+  { value: 'todo', label: 'To Do', dotClassName: 'bg-sky-500' },
+  { value: 'in_progress', label: 'In Progress', dotClassName: 'bg-amber-500' },
+  { value: 'blocked', label: 'Blocked', dotClassName: 'bg-rose-500' },
+  { value: 'done', label: 'Done', dotClassName: 'bg-emerald-500' },
+];
+
+const PRIORITY_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All Priorities' },
+  { value: 'low', label: 'Low', dotClassName: 'bg-slate-400' },
+  { value: 'medium', label: 'Medium', dotClassName: 'bg-sky-500' },
+  { value: 'high', label: 'High', dotClassName: 'bg-amber-500' },
+  { value: 'critical', label: 'Critical', dotClassName: 'bg-rose-600' },
+];
 
 let cachedUserProfiles: UserProfile[] | null = null;
 
@@ -65,9 +90,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     };
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     onFilterChange({ ...filters, [name]: value });
+  };
+
+  const handleSelectChange = (key: keyof FilterOptions, value: string) => {
+    onFilterChange({ ...filters, [key]: value });
   };
 
   const handleClearSingleFilter = (key: keyof FilterOptions) => {
@@ -77,6 +106,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   const handleClearDateRange = () => {
     onFilterChange({ ...filters, startDate: '', endDate: '' });
   };
+
+  const assigneeOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All Assignees', triggerLabel: 'Assignee: All' },
+      ...users.map((u) => ({
+        value: u.displayName,
+        label: u.displayName,
+        triggerLabel: `Assignee: ${u.displayName}`,
+      })),
+    ],
+    [users]
+  );
+
+  const reporterOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All Reporters', triggerLabel: 'Reporter: All' },
+      ...users.map((u) => ({
+        value: u.displayName,
+        label: u.displayName,
+        triggerLabel: `Reporter: ${u.displayName}`,
+      })),
+    ],
+    [users]
+  );
 
   // Count active filters and build a concise collapsed preview string
   const { activeCount, activeSummary } = useMemo(() => {
@@ -245,69 +298,45 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             {/* Dropdowns group */}
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:flex items-center gap-2.5">
               {/* Type Dropdown */}
-              <div className="relative flex-1 xl:w-36">
-                <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                <select
-                  name="type"
+              <div className="flex-1 xl:w-36">
+                <CustomSelect
                   value={filters.type}
-                  onChange={handleChange}
-                  className={`w-full pl-8 pr-7 h-10 border rounded-xl outline-none transition-all appearance-none text-xs sm:text-sm font-medium cursor-pointer ${
-                    filters.type
-                      ? 'border-tawny-port/50 bg-tawny-port/[0.04] text-tawny-port dark:text-rose-300 dark:border-tawny-port/60 dark:bg-tawny-port/15 ring-1 ring-tawny-port/30'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300 focus:border-tawny-port focus:ring-2 focus:ring-tawny-port/20'
-                  }`}
-                >
-                  <option value="">All Types</option>
-                  <option value="task">Tasks</option>
-                  <option value="bug">Bugs</option>
-                  <option value="issue">Issues</option>
-                </select>
-                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  onChange={(val) => handleSelectChange('type', val)}
+                  options={TYPE_OPTIONS}
+                  icon={<Tag size={14} />}
+                  variant="filter"
+                  isActive={Boolean(filters.type)}
+                  ariaLabel="Filter by issue type"
+                  menuMinWidth={168}
+                />
               </div>
 
               {/* Status Dropdown */}
-              <div className="relative flex-1 xl:w-38">
-                <Activity size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                <select
-                  name="status"
+              <div className="flex-1 xl:w-38">
+                <CustomSelect
                   value={filters.status}
-                  onChange={handleChange}
-                  className={`w-full pl-8 pr-7 h-10 border rounded-xl outline-none transition-all appearance-none text-xs sm:text-sm font-medium cursor-pointer ${
-                    filters.status
-                      ? 'border-tawny-port/50 bg-tawny-port/[0.04] text-tawny-port dark:text-rose-300 dark:border-tawny-port/60 dark:bg-tawny-port/15 ring-1 ring-tawny-port/30'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300 focus:border-tawny-port focus:ring-2 focus:ring-tawny-port/20'
-                  }`}
-                >
-                  <option value="">All Statuses</option>
-                  <option value="draft">Draft</option>
-                  <option value="todo">To Do</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="blocked">Blocked</option>
-                  <option value="done">Done</option>
-                </select>
-                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  onChange={(val) => handleSelectChange('status', val)}
+                  options={STATUS_OPTIONS}
+                  icon={<Activity size={14} />}
+                  variant="filter"
+                  isActive={Boolean(filters.status)}
+                  ariaLabel="Filter by issue status"
+                  menuMinWidth={176}
+                />
               </div>
 
               {/* Priority Dropdown */}
-              <div className="relative flex-1 xl:w-36 col-span-2 sm:col-span-1">
-                <AlertCircle size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                <select
-                  name="priority"
+              <div className="flex-1 xl:w-36 col-span-2 sm:col-span-1">
+                <CustomSelect
                   value={filters.priority}
-                  onChange={handleChange}
-                  className={`w-full pl-8 pr-7 h-10 border rounded-xl outline-none transition-all appearance-none text-xs sm:text-sm font-medium cursor-pointer ${
-                    filters.priority
-                      ? 'border-tawny-port/50 bg-tawny-port/[0.04] text-tawny-port dark:text-rose-300 dark:border-tawny-port/60 dark:bg-tawny-port/15 ring-1 ring-tawny-port/30'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300 focus:border-tawny-port focus:ring-2 focus:ring-tawny-port/20'
-                  }`}
-                >
-                  <option value="">All Priorities</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
-                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  onChange={(val) => handleSelectChange('priority', val)}
+                  options={PRIORITY_OPTIONS}
+                  icon={<AlertCircle size={14} />}
+                  variant="filter"
+                  isActive={Boolean(filters.priority)}
+                  ariaLabel="Filter by issue priority"
+                  menuMinWidth={168}
+                />
               </div>
 
               {/* Clear / Reset Filters Action Button */}
@@ -338,49 +367,31 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             {/* Assignee & Reporter Selectors */}
             <div className="flex flex-col sm:flex-row items-center gap-2.5 flex-1 max-w-2xl">
               {/* Assignee */}
-              <div className="relative w-full sm:flex-1">
-                <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                <select
-                  name="assignee"
+              <div className="w-full sm:flex-1">
+                <CustomSelect
                   value={filters.assignee}
-                  onChange={handleChange}
-                  className={`w-full pl-8 pr-7 h-9 border rounded-xl outline-none transition-all appearance-none text-xs font-medium cursor-pointer ${
-                    filters.assignee
-                      ? 'border-tawny-port/50 bg-tawny-port/[0.04] text-tawny-port dark:text-rose-300 dark:border-tawny-port/60 dark:bg-tawny-port/15 ring-1 ring-tawny-port/30'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300 focus:border-tawny-port focus:ring-2 focus:ring-tawny-port/20'
-                  }`}
-                >
-                  <option value="">Assignee: All</option>
-                  {users.map((u) => (
-                    <option key={u.uid} value={u.displayName}>
-                      Assignee: {u.displayName}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  onChange={(val) => handleSelectChange('assignee', val)}
+                  options={assigneeOptions}
+                  icon={<User size={14} />}
+                  variant="filter-compact"
+                  isActive={Boolean(filters.assignee)}
+                  ariaLabel="Filter by assignee"
+                  menuMinWidth={200}
+                />
               </div>
 
               {/* Reporter */}
-              <div className="relative w-full sm:flex-1">
-                <UserCheck size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                <select
-                  name="reporter"
+              <div className="w-full sm:flex-1">
+                <CustomSelect
                   value={filters.reporter}
-                  onChange={handleChange}
-                  className={`w-full pl-8 pr-7 h-9 border rounded-xl outline-none transition-all appearance-none text-xs font-medium cursor-pointer ${
-                    filters.reporter
-                      ? 'border-tawny-port/50 bg-tawny-port/[0.04] text-tawny-port dark:text-rose-300 dark:border-tawny-port/60 dark:bg-tawny-port/15 ring-1 ring-tawny-port/30'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300 focus:border-tawny-port focus:ring-2 focus:ring-tawny-port/20'
-                  }`}
-                >
-                  <option value="">Reporter: All</option>
-                  {users.map((u) => (
-                    <option key={u.uid} value={u.displayName}>
-                      Reporter: {u.displayName}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  onChange={(val) => handleSelectChange('reporter', val)}
+                  options={reporterOptions}
+                  icon={<UserCheck size={14} />}
+                  variant="filter-compact"
+                  isActive={Boolean(filters.reporter)}
+                  ariaLabel="Filter by reporter"
+                  menuMinWidth={200}
+                />
               </div>
             </div>
 
