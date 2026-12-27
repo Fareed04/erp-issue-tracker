@@ -36,12 +36,13 @@ import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
 import { IssueActivityLog, buildUnifiedActivityTimeline } from './IssueActivityLog';
 import { CustomSelect } from './CustomSelect';
+import { Spinner, LoadingBar, SubmissionOverlay } from './LoadingIndicator';
 
 interface IssueModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (payload: CreateIssuePayload) => void;
-  onDelete?: (id: string) => void;
+  onSave: (payload: CreateIssuePayload) => Promise<void> | void;
+  onDelete?: (id: string) => Promise<void> | void;
   onSelectIssue?: (issue: Issue) => void;
   issue?: Issue | null;
   userProfile?: UserProfile | null;
@@ -76,10 +77,13 @@ export const IssueModal: React.FC<IssueModalProps> = ({
   const [logNoteInput, setLogNoteInput] = useState('');
   const [logDateInput, setLogDateInput] = useState(() => new Date().toISOString().split('T')[0]);
   const [isLoggingTime, setIsLoggingTime] = useState(false);
+  const [deletingTimeLogId, setDeletingTimeLogId] = useState<string | null>(null);
   const [timeLogError, setTimeLogError] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [newComment, setNewComment] = useState('');
   const [isPostingComment, setIsPostingComment] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'save' | 'draft' | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'time' | 'activity' | 'comments'>('details');
   const [isEditing, setIsEditing] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -191,6 +195,9 @@ export const IssueModal: React.FC<IssueModalProps> = ({
     setTimeLogError(null);
     setSpeechError(null);
     setShowDeleteConfirm(false);
+    setSubmittingAction(null);
+    setIsDeleting(false);
+    setDeletingTimeLogId(null);
   }, [issue?.id, isOpen, defaultType]);
 
   useEffect(() => {
@@ -272,16 +279,28 @@ export const IssueModal: React.FC<IssueModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const isMutatingModal = submittingAction !== null || isDeleting;
+
+  const itemTypeLabel =
+    formData.type === 'bug' ? 'Bug' : formData.type === 'task' ? 'Task' : 'Issue';
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isMutatingModal) return;
     const payload = {
       ...formData,
       links: formData.links ? formData.links.filter((l: any) => l.targetIssueId) : [],
     };
-    onSave(payload);
+    setSubmittingAction('save');
+    try {
+      await onSave(payload);
+    } finally {
+      setSubmittingAction(null);
+    }
   };
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
+    if (isMutatingModal) return;
     const form = document.getElementById('issue-form') as HTMLFormElement;
     if (form && form.checkValidity()) {
       const payload = {
@@ -289,15 +308,24 @@ export const IssueModal: React.FC<IssueModalProps> = ({
         status: 'draft',
         links: formData.links ? formData.links.filter((l: any) => l.targetIssueId) : [],
       };
-      onSave(payload);
+      setSubmittingAction('draft');
+      try {
+        await onSave(payload);
+      } finally {
+        setSubmittingAction(null);
+      }
     } else if (form) {
       form.reportValidity();
     }
   };
 
-  const handleDelete = () => {
-    if (issue && onDelete) {
-      onDelete(issue.id);
+  const handleDelete = async () => {
+    if (!issue || !onDelete || isMutatingModal) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(issue.id);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -366,14 +394,17 @@ export const IssueModal: React.FC<IssueModalProps> = ({
   };
 
   const handleDeleteTimeLogEntry = async (timeLogId: string) => {
-    if (!issue) return;
+    if (!issue || deletingTimeLogId) return;
     const currentUser = auth.currentUser;
     if (!currentUser) return;
+    setDeletingTimeLogId(timeLogId);
     try {
       await api.deleteTimeLog(issue.id, timeLogId, currentUser);
     } catch (err) {
       console.error('Failed to delete time log', err);
       setTimeLogError('Failed to remove time entry.');
+    } finally {
+      setDeletingTimeLogId(null);
     }
   };
 
@@ -384,25 +415,48 @@ export const IssueModal: React.FC<IssueModalProps> = ({
     <div
       className="fixed inset-0 bg-slate-950/60 sm:backdrop-blur-xs z-50 flex items-center justify-center p-4"
       onClick={() => {
-        if (!showDeleteConfirm) onClose();
+        if (!showDeleteConfirm && !isMutatingModal) onClose();
       }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="issue-modal-title"
+        aria-busy={isMutatingModal}
         onClick={(e) => e.stopPropagation()}
         className="bg-white dark:bg-[#111827] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] relative"
       >
+        <LoadingBar
+          isLoading={isMutatingModal || isPostingComment || isLoggingTime}
+          className="absolute top-0 left-0 right-0 z-[70]"
+          label="Processing request"
+        />
+
+        <SubmissionOverlay
+          visible={submittingAction !== null}
+          title={
+            submittingAction === 'draft'
+              ? `Saving ${itemTypeLabel} Draft...`
+              : issue
+                ? `Updating ${itemTypeLabel}...`
+                : `Submitting ${itemTypeLabel}...`
+          }
+          subtitle={
+            issue
+              ? 'Applying updates and recording activity...'
+              : 'Creating record and notifying assignees...'
+          }
+        />
+
         {/* Delete Confirmation Overlay */}
         {showDeleteConfirm && (
           <div className="absolute inset-0 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xs z-[60] flex items-center justify-center p-8 text-center">
             <div className="max-w-sm">
               <div className="w-14 h-14 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-2xl border border-rose-200/80 dark:border-rose-900/60 flex items-center justify-center mx-auto mb-4">
-                <Trash2 size={24} />
+                {isDeleting ? <Spinner size="md" /> : <Trash2 size={24} />}
               </div>
               <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white mb-2">
-                Delete this issue?
+                {isDeleting ? 'Deleting issue...' : 'Delete this issue?'}
               </h3>
               <p className="text-sm text-slate-600 dark:text-slate-400 mb-7 leading-relaxed">
                 This permanently removes{' '}
@@ -414,17 +468,20 @@ export const IssueModal: React.FC<IssueModalProps> = ({
               <div className="flex gap-3 justify-center">
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-4 py-2 text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition-colors whitespace-nowrap"
+                  className="px-4 py-2 text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={handleDelete}
-                  className="px-4 py-2 text-sm bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-rose-600 hover:bg-rose-700 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-semibold transition-colors whitespace-nowrap"
                 >
-                  Delete Permanently
+                  {isDeleting && <Spinner size="xs" />}
+                  <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
                 </button>
               </div>
             </div>
@@ -441,9 +498,10 @@ export const IssueModal: React.FC<IssueModalProps> = ({
           </h2>
           <button
             type="button"
+            disabled={isMutatingModal}
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-8 h-8 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 transition-colors"
+            className="w-8 h-8 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X size={18} />
           </button>
@@ -1406,7 +1464,7 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     disabled={isLoggingTime || !logHoursInput}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-tawny-port hover:bg-tawny-port/90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
                   >
-                    <Plus size={15} />
+                    {isLoggingTime ? <Spinner size="xs" /> : <Plus size={15} />}
                     <span>{isLoggingTime ? 'Logging...' : 'Log Time'}</span>
                   </button>
                 </div>
@@ -1480,11 +1538,16 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                             {canRemoveEntry && (
                               <button
                                 type="button"
+                                disabled={deletingTimeLogId === entry.id}
                                 onClick={() => handleDeleteTimeLogEntry(entry.id)}
                                 aria-label="Delete time entry"
-                                className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors disabled:opacity-60"
                               >
-                                <Trash2 size={14} />
+                                {deletingTimeLogId === entry.id ? (
+                                  <Spinner size="xs" className="text-rose-600 dark:text-rose-400" />
+                                ) : (
+                                  <Trash2 size={14} />
+                                )}
                               </button>
                             )}
                           </div>
@@ -1561,9 +1624,10 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     type="button"
                     disabled={!newComment.trim() || isPostingComment}
                     onClick={handlePostComment}
-                    className="ml-auto px-4 py-2 bg-tawny-port hover:bg-tawny-port/90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-colors font-semibold text-sm whitespace-nowrap"
+                    className="ml-auto inline-flex items-center gap-2 px-4 py-2 bg-tawny-port hover:bg-tawny-port/90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-colors font-semibold text-sm whitespace-nowrap"
                   >
-                    {isPostingComment ? 'Posting...' : 'Post Comment'}
+                    {isPostingComment && <Spinner size="xs" />}
+                    <span>{isPostingComment ? 'Posting...' : 'Post Comment'}</span>
                   </button>
                 </div>
               </div>
@@ -1577,8 +1641,9 @@ export const IssueModal: React.FC<IssueModalProps> = ({
             <button
               id="delete-issue-btn"
               type="button"
+              disabled={isMutatingModal}
               onClick={() => setShowDeleteConfirm(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 size={15} />
               <span>Delete</span>
@@ -1590,11 +1655,12 @@ export const IssueModal: React.FC<IssueModalProps> = ({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
+              disabled={isMutatingModal}
               onClick={() => {
                 if (isEditing && issue) setIsEditing(false);
                 else onClose();
               }}
-              className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-colors font-medium whitespace-nowrap"
+              className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-colors font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {activeTab === 'details' && isEditing ? 'Cancel' : 'Close'}
             </button>
@@ -1602,18 +1668,27 @@ export const IssueModal: React.FC<IssueModalProps> = ({
               <>
                 <button
                   type="button"
+                  disabled={isMutatingModal}
                   onClick={handleSaveDraft}
-                  className="px-4 py-2 text-sm text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors font-medium whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save as Draft
+                  {submittingAction === 'draft' && <Spinner size="xs" />}
+                  <span>{submittingAction === 'draft' ? 'Saving Draft...' : 'Save as Draft'}</span>
                 </button>
                 <button
                   type="submit"
                   form="issue-form"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-tawny-port hover:bg-tawny-port/90 text-white rounded-lg transition-colors text-sm font-semibold whitespace-nowrap"
+                  disabled={isMutatingModal}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-tawny-port hover:bg-tawny-port/90 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg transition-colors text-sm font-semibold whitespace-nowrap"
                 >
-                  <Save size={15} />
-                  <span>Save</span>
+                  {submittingAction === 'save' ? <Spinner size="xs" /> : <Save size={15} />}
+                  <span>
+                    {submittingAction === 'save'
+                      ? issue
+                        ? 'Saving...'
+                        : `Submitting ${itemTypeLabel}...`
+                      : 'Save'}
+                  </span>
                 </button>
               </>
             )}

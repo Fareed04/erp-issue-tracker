@@ -22,6 +22,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { Spinner } from './LoadingIndicator';
 import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
 
@@ -171,9 +172,15 @@ export const IssueList: React.FC<IssueListProps> = React.memo(({
       {selectedIds.length > 0 && (
         <div className="bg-[#0F172A] dark:bg-tawny-port text-white px-4 py-3.5 rounded-xl border border-slate-800 dark:border-rose-900/50 shadow-lg flex flex-col lg:flex-row flex-wrap items-start lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0">
-            <CheckSquare size={18} className="text-rose-300 dark:text-white" />
+            {isUpdating ? (
+              <Spinner size="sm" className="text-rose-300 dark:text-white" />
+            ) : (
+              <CheckSquare size={18} className="text-rose-300 dark:text-white" />
+            )}
             <span className="text-sm font-semibold tabular-nums">
-              {selectedIds.length} {selectedIds.length === 1 ? 'issue' : 'issues'} selected
+              {isUpdating
+                ? `Updating ${selectedIds.length} ${selectedIds.length === 1 ? 'issue' : 'issues'}...`
+                : `${selectedIds.length} ${selectedIds.length === 1 ? 'issue' : 'issues'} selected`}
             </span>
           </div>
 

@@ -22,6 +22,7 @@ import { DatabaseExplorer } from './components/DatabaseExplorer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { ToastContainer, ToastMessage } from './components/ToastContainer';
 import { SkeletonLoader } from './components/SkeletonLoader';
+import { Spinner, LoadingBar } from './components/LoadingIndicator';
 
 import { auth } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -55,6 +56,17 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [defaultNewIssueType, setDefaultNewIssueType] = useState<IssueType | undefined>(undefined);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [pendingMutations, setPendingMutations] = useState(0);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const trackMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
+    setPendingMutations((c) => c + 1);
+    try {
+      return await fn();
+    } finally {
+      setPendingMutations((c) => Math.max(0, c - 1));
+    }
+  }, []);
 
   const [isFilterBarCollapsed, setIsFilterBarCollapsed] = useState<boolean>(() => {
     try {
@@ -323,125 +335,147 @@ export default function App() {
   const handleClearFilters = useCallback(() => setFilters(initialFilters), []);
 
   const handleExportToExcel = () => {
-    const exportData = filteredIssues.map(issue => ({
-      ID: issue.id,
-      Title: issue.title,
-      Type: issue.type,
-      Status: issue.status.replace('_', ' '),
-      Priority: issue.priority,
-      Assignee: issue.assigneeName || 'Unassigned',
-      Reporter: issue.reporterName || 'N/A',
-      'Logged Hours': issue.totalLoggedHours ?? 0,
-      'Delay Cause': issue.delay_cause || 'N/A',
-      'Created At': new Date(issue.created_at).toLocaleString(),
-      'Updated At': new Date(issue.updated_at).toLocaleString(),
-      Description: issue.description || ''
-    }));
+    if (isExporting) return;
+    setIsExporting(true);
+    window.setTimeout(() => {
+      try {
+        const exportData = filteredIssues.map(issue => ({
+          ID: issue.id,
+          Title: issue.title,
+          Type: issue.type,
+          Status: issue.status.replace('_', ' '),
+          Priority: issue.priority,
+          Assignee: issue.assigneeName || 'Unassigned',
+          Reporter: issue.reporterName || 'N/A',
+          'Logged Hours': issue.totalLoggedHours ?? 0,
+          'Delay Cause': issue.delay_cause || 'N/A',
+          'Created At': new Date(issue.created_at).toLocaleString(),
+          'Updated At': new Date(issue.updated_at).toLocaleString(),
+          Description: issue.description || ''
+        }));
 
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Issues");
-    XLSX.writeFile(workbook, `ERP_Issues_Export_${new Date().toISOString().split('T')[0]}.xlsx`);
-    addNotification('Issues exported to Excel successfully.', 'success');
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Issues");
+        XLSX.writeFile(workbook, `ERP_Issues_Export_${new Date().toISOString().split('T')[0]}.xlsx`);
+        addNotification('Issues exported to Excel successfully.', 'success');
+      } catch (err) {
+        console.error('Failed to export Excel', err);
+        addNotification('Failed to export issues.', 'error');
+      } finally {
+        setIsExporting(false);
+      }
+    }, 120);
   };
 
   const handleSaveIssue = async (payload: CreateIssuePayload) => {
     if (!user) return;
-    try {
-      if (editingIssue) {
-        await api.updateIssue(editingIssue.id, payload, user);
-        addNotification(`Issue updated.`, 'success');
-        
-        // Step 3 progression: check if it's now done
-        if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && payload.status === 'done') {
-          handleTutorialNext();
+    await trackMutation(async () => {
+      try {
+        if (editingIssue) {
+          await api.updateIssue(editingIssue.id, payload, user);
+          addNotification(`Issue updated.`, 'success');
+          
+          // Step 3 progression: check if it's now done
+          if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && payload.status === 'done') {
+            handleTutorialNext();
+          }
+        } else {
+          const fullPayload = {
+            ...payload,
+            reporterUid: user.uid,
+            reporterName: user.displayName || 'Anonymous',
+            reporterPhoto: user.photoURL,
+          };
+          await api.createIssue(fullPayload as any, user);
+          const createdLabel = payload.type === 'bug' ? 'Bug' : payload.type === 'task' ? 'Task' : 'Issue';
+          addNotification(`New ${createdLabel.toLowerCase()} created.`, 'success');
+          
+          // Step 2 progression
+          if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 2) {
+            handleTutorialNext();
+          }
         }
-      } else {
-        const fullPayload = {
-          ...payload,
-          reporterUid: user.uid,
-          reporterName: user.displayName || 'Anonymous',
-          reporterPhoto: user.photoURL,
-        };
-        await api.createIssue(fullPayload as any, user);
-        addNotification(`New issue created.`, 'success');
-        
-        // Step 2 progression
-        if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 2) {
-          handleTutorialNext();
-        }
+        setIsModalOpen(false);
+        setEditingIssue(null);
+      } catch (error) {
+        console.error('Failed to save issue', error);
+        addNotification('Failed to save issue.', 'error');
       }
-      setIsModalOpen(false);
-      setEditingIssue(null);
-    } catch (error) {
-      console.error('Failed to save issue', error);
-      addNotification('Failed to save issue.', 'error');
-    }
+    });
   };
 
   const handleDeleteIssue = async (id: string) => {
-    try {
-      await api.deleteIssue(id, user);
-      setIsModalOpen(false);
-      setEditingIssue(null);
-      addNotification('Issue deleted successfully.', 'info');
-      
-      // Step 4 progression
-      if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 4) {
-        handleTutorialNext();
+    await trackMutation(async () => {
+      try {
+        await api.deleteIssue(id, user);
+        setIsModalOpen(false);
+        setEditingIssue(null);
+        addNotification('Issue deleted successfully.', 'info');
+        
+        // Step 4 progression
+        if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 4) {
+          handleTutorialNext();
+        }
+      } catch (error) {
+        console.error('Failed to delete issue', error);
+        addNotification('Failed to delete issue.', 'error');
       }
-    } catch (error) {
-      console.error('Failed to delete issue', error);
-      addNotification('Failed to delete issue.', 'error');
-    }
+    });
   };
 
   const handleUpdateIssueField = async (id: string, updates: Partial<Issue>) => {
     if (!user) return;
-    try {
-      await api.updateIssue(id, updates, user);
-      
-      let message = 'Issue updated.';
-      if (updates.status) message = `Status updated to ${updates.status.replace('_', ' ')}.`;
-      else if (updates.assigneeUid !== undefined) message = `Assignee updated.`;
-      else if (updates.priority) message = `Priority updated to ${updates.priority}.`;
-      
-      addNotification(message, 'info');
-      
-      if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && updates.status === 'done') {
-        handleTutorialNext();
+    await trackMutation(async () => {
+      try {
+        await api.updateIssue(id, updates, user);
+        
+        let message = 'Issue updated.';
+        if (updates.status) message = `Status updated to ${updates.status.replace('_', ' ')}.`;
+        else if (updates.assigneeUid !== undefined) message = `Assignee updated.`;
+        else if (updates.priority) message = `Priority updated to ${updates.priority}.`;
+        
+        addNotification(message, 'info');
+        
+        if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && updates.status === 'done') {
+          handleTutorialNext();
+        }
+      } catch (error) {
+        console.error('Failed to update issue', error);
+        addNotification('Failed to update issue.', 'error');
       }
-    } catch (error) {
-      console.error('Failed to update issue', error);
-      addNotification('Failed to update issue.', 'error');
-    }
+    });
   };
 
   const handleUpdateStatus = async (id: string, status: IssueStatus) => {
     if (!user) return;
-    try {
-      await api.updateIssue(id, { status }, user);
-      addNotification(`Status updated to ${status.replace('_', ' ')}.`, 'info');
-      
-      // Step 3 progression via board drag/drop or context update
-      if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && status === 'done') {
-        handleTutorialNext();
+    await trackMutation(async () => {
+      try {
+        await api.updateIssue(id, { status }, user);
+        addNotification(`Status updated to ${status.replace('_', ' ')}.`, 'info');
+        
+        // Step 3 progression via board drag/drop or context update
+        if (userProfile && !userProfile.tutorialCompleted && userProfile.tutorialStep === 3 && status === 'done') {
+          handleTutorialNext();
+        }
+      } catch (error) {
+        console.error('Failed to update status', error);
+        addNotification('Failed to update status.', 'error');
       }
-    } catch (error) {
-      console.error('Failed to update status', error);
-      addNotification('Failed to update status.', 'error');
-    }
+    });
   };
 
   const handleBulkUpdate = async (payload: BulkUpdatePayload) => {
     if (!user) return;
-    try {
-      await api.bulkUpdateIssues(payload, user);
-      addNotification(`Successfully updated ${payload.ids.length} issues.`, 'success');
-    } catch (error) {
-      console.error('Bulk update failed', error);
-      addNotification('Bulk update failed.', 'error');
-    }
+    await trackMutation(async () => {
+      try {
+        await api.bulkUpdateIssues(payload, user);
+        addNotification(`Successfully updated ${payload.ids.length} issues.`, 'success');
+      } catch (error) {
+        console.error('Bulk update failed', error);
+        addNotification('Bulk update failed.', 'error');
+      }
+    });
   };
 
   const openNewIssueModal = (defaultType?: IssueType) => {
@@ -467,14 +501,17 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 bg-tawny-port rounded-xl flex items-center justify-center shadow-sm">
+      <div className="h-[100dvh] flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120] p-6">
+        <div role="status" aria-live="polite" className="flex flex-col items-center gap-4">
+          <div className="w-11 h-11 bg-tawny-port rounded-xl flex items-center justify-center shadow-sm">
             <span className="text-white font-bold text-sm font-display">ERP</span>
           </div>
-          <div className="h-1 w-24 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full w-1/2 bg-tawny-port rounded-full animate-pulse" />
+          <div className="w-36 h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-full w-1/2 bg-tawny-port dark:bg-rose-400 rounded-full animate-erp-indeterminate" />
           </div>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Loading workspace...
+          </p>
         </div>
       </div>
     );
@@ -525,7 +562,12 @@ export default function App() {
       />
       
       <main className="flex-1 flex flex-col relative h-full overflow-hidden min-w-0">
-        <header className="h-16 bg-white dark:bg-[#111827] border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 shrink-0 gap-4">
+        <header className="relative h-16 bg-white dark:bg-[#111827] border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 shrink-0 gap-4">
+          <LoadingBar
+            isLoading={pendingMutations > 0 || isExporting}
+            className="absolute bottom-0 left-0 right-0 z-20"
+            label="Syncing changes"
+          />
           <div className="flex items-center gap-3 min-w-0">
             <button 
               type="button"
@@ -572,13 +614,14 @@ export default function App() {
 
             <button
               type="button"
+              disabled={isExporting}
               onClick={handleExportToExcel}
-              className="flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 h-9 w-9 sm:w-auto sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0"
+              className="flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 h-9 w-9 sm:w-auto sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0"
               title="Export to Excel"
               aria-label="Export issues to Excel"
             >
-              <Download size={16} />
-              <span className="hidden md:inline">Export</span>
+              {isExporting ? <Spinner size="sm" /> : <Download size={16} />}
+              <span className="hidden md:inline">{isExporting ? 'Exporting...' : 'Export'}</span>
             </button>
             <button
               id="new-issue-btn"

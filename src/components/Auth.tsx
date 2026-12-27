@@ -15,11 +15,11 @@ import {
   Send, 
   CheckCircle2, 
   AlertCircle,
-  ExternalLink,
-  Loader2
+  ExternalLink
 } from 'lucide-react';
 import { updateUserProfile, getUserProfile, sendTestEmail } from '../services/api';
 import { NotificationPreferences } from '../types';
+import { Spinner, LoadingBar } from './LoadingIndicator';
 
 export const Auth: React.FC = () => {
   const [user, loading] = useAuthState(auth);
@@ -49,6 +49,8 @@ export const Auth: React.FC = () => {
   } | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isRestartingTutorial, setIsRestartingTutorial] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   useEffect(() => {
@@ -171,25 +173,26 @@ export const Auth: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (user) {
-      try {
-        const trimmedNotifEmail = profileData.notificationEmail.trim();
-        await updateUserProfile({
-          uid: user.uid,
-          displayName: profileData.displayName,
-          email: user.email || '',
-          notificationEmail: trimmedNotifEmail ? trimmedNotifEmail : null,
-          photoURL: profileData.photoURL,
-          preferences,
-        });
-        setSaveSuccess(true);
-        setTimeout(() => {
-          setIsProfileModalOpen(false);
-          window.location.reload(); 
-        }, 600);
-      } catch (err) {
-        console.error('Failed to update profile', err);
-      }
+    if (!user || isSavingProfile) return;
+    setIsSavingProfile(true);
+    try {
+      const trimmedNotifEmail = profileData.notificationEmail.trim();
+      await updateUserProfile({
+        uid: user.uid,
+        displayName: profileData.displayName,
+        email: user.email || '',
+        notificationEmail: trimmedNotifEmail ? trimmedNotifEmail : null,
+        photoURL: profileData.photoURL,
+        preferences,
+      });
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setIsProfileModalOpen(false);
+        window.location.reload();
+      }, 600);
+    } catch (err) {
+      console.error('Failed to update profile', err);
+      setIsSavingProfile(false);
     }
   };
 
@@ -258,7 +261,12 @@ export const Auth: React.FC = () => {
 
         {isProfileModalOpen && (
           <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+              <LoadingBar
+                isLoading={isSavingProfile || isRestartingTutorial || Boolean(testEmailStatus?.loading)}
+                className="absolute top-0 left-0 right-0 z-20"
+                label="Saving settings"
+              />
               <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 shrink-0">
                 <div className="flex items-center gap-2">
                   <Settings size={20} className="text-tawny-port" />
@@ -362,7 +370,7 @@ export const Auth: React.FC = () => {
                         >
                           {testEmailStatus?.loading ? (
                             <>
-                              <Loader2 size={13} className="animate-spin text-tawny-port" />
+                              <Spinner size="xs" className="text-tawny-port dark:text-rose-300" />
                               Sending...
                             </>
                           ) : (
@@ -544,26 +552,33 @@ export const Auth: React.FC = () => {
                     </h3>
                     <button
                       type="button"
+                      disabled={isRestartingTutorial || isSavingProfile}
                       onClick={async () => {
-                        if (user) {
-                          const trimmedNotifEmail = profileData.notificationEmail.trim();
-                          await updateUserProfile({
-                            uid: user.uid,
-                            displayName: profileData.displayName || user.displayName || 'Anonymous',
-                            email: user.email || '',
-                            notificationEmail: trimmedNotifEmail ? trimmedNotifEmail : null,
-                            photoURL: profileData.photoURL || user.photoURL,
-                            tutorialCompleted: false,
-                            tutorialStep: 0,
-                            preferences: preferences,
-                          });
-                          window.location.reload();
+                        if (user && !isRestartingTutorial) {
+                          setIsRestartingTutorial(true);
+                          try {
+                            const trimmedNotifEmail = profileData.notificationEmail.trim();
+                            await updateUserProfile({
+                              uid: user.uid,
+                              displayName: profileData.displayName || user.displayName || 'Anonymous',
+                              email: user.email || '',
+                              notificationEmail: trimmedNotifEmail ? trimmedNotifEmail : null,
+                              photoURL: profileData.photoURL || user.photoURL,
+                              tutorialCompleted: false,
+                              tutorialStep: 0,
+                              preferences: preferences,
+                            });
+                            window.location.reload();
+                          } catch (err) {
+                            console.error('Failed to restart tutorial', err);
+                            setIsRestartingTutorial(false);
+                          }
                         }
                       }}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm font-medium text-slate-700 dark:text-slate-300"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors text-sm font-medium text-slate-700 dark:text-slate-300"
                     >
-                      <HelpCircle size={16} />
-                      Restart Tutorial
+                      {isRestartingTutorial ? <Spinner size="sm" /> : <HelpCircle size={16} />}
+                      <span>{isRestartingTutorial ? 'Restarting Tutorial...' : 'Restart Tutorial'}</span>
                     </button>
                   </div>
                 </form>
@@ -578,18 +593,20 @@ export const Auth: React.FC = () => {
               <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-3 shrink-0">
                 <button
                   type="button"
+                  disabled={isSavingProfile}
                   onClick={() => setIsProfileModalOpen(false)}
-                  className="px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors font-medium text-sm"
+                  className="px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 rounded-lg transition-colors font-medium text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   form="profile-form"
-                  className="flex items-center gap-2 px-6 py-2 bg-tawny-port hover:bg-tawny-port/90 text-white rounded-lg transition-colors font-medium shadow-sm text-sm"
+                  disabled={isSavingProfile}
+                  className="flex items-center gap-2 px-6 py-2 bg-tawny-port hover:bg-tawny-port/90 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg transition-colors font-medium shadow-sm text-sm whitespace-nowrap"
                 >
-                  <Save size={16} />
-                  Save Changes
+                  {isSavingProfile ? <Spinner size="sm" /> : <Save size={16} />}
+                  <span>{isSavingProfile ? 'Saving Changes...' : 'Save Changes'}</span>
                 </button>
               </div>
             </div>
@@ -609,7 +626,7 @@ export const Auth: React.FC = () => {
       >
         {isLoggingIn ? (
           <>
-            <Loader2 size={18} className="animate-spin" />
+            <Spinner size="sm" />
             <span>Signing In...</span>
           </>
         ) : (

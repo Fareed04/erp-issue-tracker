@@ -23,6 +23,7 @@ import { UserProfile } from '../types';
 import { fetchEmailLogs } from '../services/email';
 import * as XLSX from 'xlsx';
 import { clsx } from 'clsx';
+import { Spinner, LoadingBar } from './LoadingIndicator';
 
 interface DatabaseExplorerProps {
   currentUserProfile: UserProfile;
@@ -342,8 +343,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
             disabled={refreshing || isLoading}
             className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-tawny-port hover:bg-tawny-port/90 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap"
           >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-            <span>Refresh</span>
+            {refreshing ? <Spinner size="xs" /> : <RefreshCw size={13} />}
+            <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
@@ -488,7 +489,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
 
       {/* Main Content Area */}
       {isLoading ? (
-        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
+        <div className="relative bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+          <LoadingBar isLoading className="absolute top-0 left-0 right-0 z-10" label="Loading database records" />
           {[1, 2, 3, 4, 5].map((row) => (
             <div key={row} className="px-5 py-4 flex items-center justify-between gap-4 animate-pulse">
               <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
@@ -511,7 +513,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
           </p>
         </div>
       ) : viewMode === 'table' ? (
-        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="relative bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <LoadingBar isLoading={refreshing} className="absolute top-0 left-0 right-0 z-10" label="Refreshing records" />
           <div className="overflow-x-auto smooth-scroll overscroll-x-contain">
             <table className="w-full text-left text-sm border-collapse min-w-[780px]">
               <thead>

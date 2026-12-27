@@ -4,6 +4,7 @@ import * as api from '../services/api';
 import { Avatar } from './Avatar';
 import { Mail, ShieldAlert, Users } from 'lucide-react';
 import { CustomSelect } from './CustomSelect';
+import { Spinner, LoadingBar } from './LoadingIndicator';
 
 interface UsersManagementProps {
   currentUserProfile: UserProfile;
@@ -12,6 +13,7 @@ interface UsersManagementProps {
 export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserProfile }) => {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [updatingUid, setUpdatingUid] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,9 +36,11 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
 
   const handleRoleChange = async (uid: string, newRole: UserRole) => {
     const userToUpdate = users.find((u) => u.uid === uid);
-    if (!userToUpdate) return;
+    if (!userToUpdate || updatingUid === uid) return;
 
     setUsers(users.map((u) => (u.uid === uid ? { ...u, role: newRole } : u)));
+    setUpdatingUid(uid);
+    setErrorMsg(null);
 
     try {
       await api.updateUserProfile({ ...userToUpdate, role: newRole });
@@ -44,6 +48,8 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
       console.error('Failed to update user role', err);
       setErrorMsg('Could not update role. Changes were reverted.');
       fetchUsers();
+    } finally {
+      setUpdatingUid(null);
     }
   };
 
@@ -97,7 +103,12 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
         </div>
       )}
 
-      <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="relative bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <LoadingBar
+          isLoading={isLoading || updatingUid !== null}
+          className="absolute top-0 left-0 right-0 z-10"
+          label="Updating members"
+        />
         {isLoading ? (
           <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
             {[1, 2, 3, 4].map((row) => (
@@ -180,21 +191,26 @@ export const UsersManagement: React.FC<UsersManagementProps> = ({ currentUserPro
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <div className="inline-block w-32 text-left">
-                          <CustomSelect
-                            ariaLabel={`Role for ${u.displayName}`}
-                            value={u.role || 'Developer'}
-                            onChange={(val) => handleRoleChange(u.uid, val as UserRole)}
-                            disabled={isSelf}
-                            variant="inline"
-                            align="right"
-                            menuMinWidth={148}
-                            options={[
-                              { value: 'Admin', label: 'Admin', dotClassName: 'bg-tawny-port dark:bg-rose-400' },
-                              { value: 'Manager', label: 'Manager', dotClassName: 'bg-amber-500' },
-                              { value: 'Developer', label: 'Developer', dotClassName: 'bg-sky-500' },
-                            ]}
-                          />
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {updatingUid === u.uid && (
+                            <Spinner size="xs" className="text-tawny-port dark:text-rose-300" label="Saving role" />
+                          )}
+                          <div className="w-32 text-left">
+                            <CustomSelect
+                              ariaLabel={`Role for ${u.displayName}`}
+                              value={u.role || 'Developer'}
+                              onChange={(val) => handleRoleChange(u.uid, val as UserRole)}
+                              disabled={isSelf || updatingUid === u.uid}
+                              variant="inline"
+                              align="right"
+                              menuMinWidth={148}
+                              options={[
+                                { value: 'Admin', label: 'Admin', dotClassName: 'bg-tawny-port dark:bg-rose-400' },
+                                { value: 'Manager', label: 'Manager', dotClassName: 'bg-amber-500' },
+                                { value: 'Developer', label: 'Developer', dotClassName: 'bg-sky-500' },
+                              ]}
+                            />
+                          </div>
                         </div>
                       </td>
                     </tr>

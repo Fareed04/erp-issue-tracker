@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
-import { Mic, Square, Trash2, Loader2 } from 'lucide-react';
+import { Mic, Square, Trash2 } from 'lucide-react';
 import { uploadVoiceNote } from '../services/api';
 import { AudioPlayer } from './AudioPlayer';
+import { Spinner } from './LoadingIndicator';
 
 interface AudioRecorderProps {
   issueId?: string;
@@ -192,8 +193,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
             disabled={isUploading}
             className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
           >
-            {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />}
-            <span>{isUploading ? 'Uploading...' : 'Record Voice Note'}</span>
+            {isUploading ? <Spinner size="xs" /> : <Mic size={14} />}
+            <span>{isUploading ? 'Uploading voice note...' : 'Record Voice Note'}</span>
           </button>
         )}
 
