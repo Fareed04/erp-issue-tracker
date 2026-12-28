@@ -36,6 +36,7 @@ import { resolveDependencies } from '../utils/dependencies';
 import { formatLoggedHours, formatHoursBreakdown, roundHours } from '../utils/time';
 import { IssueActivityLog, buildUnifiedActivityTimeline } from './IssueActivityLog';
 import { CustomSelect } from './CustomSelect';
+import { DatePicker } from './DatePicker';
 import { Spinner, LoadingBar, SubmissionOverlay } from './LoadingIndicator';
 
 interface IssueModalProps {
@@ -1185,12 +1186,12 @@ export const IssueModal: React.FC<IssueModalProps> = ({
                     >
                       Due Date
                     </label>
-                    <input
+                    <DatePicker
                       id="issue-due-date"
-                      type="date"
                       value={formData.dueDate || ''}
-                      onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
-                      className={inputBaseClass}
+                      onChange={(val) => setFormData({ ...formData, dueDate: val })}
+                      placeholder="Select due date..."
+                      ariaLabel="Due date"
                     />
                   </div>
                 </div>
