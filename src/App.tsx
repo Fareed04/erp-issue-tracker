@@ -582,7 +582,7 @@ export default function App() {
                 Workspace
               </span>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">/</span>
-              <h1 className="text-base lg:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+              <h1 className="text-base lg:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                 {viewTitle}
               </h1>
             </div>
@@ -641,9 +641,9 @@ export default function App() {
           {isLoading ? (
             <SkeletonLoader view={currentView} />
           ) : (
-            <div className={clsx("max-w-[1600px] mx-auto w-full", currentView === 'board' && "flex-1 flex flex-col h-full overflow-hidden")}>
+            <div className={clsx("w-full", currentView === 'board' && "flex-1 flex flex-col h-full overflow-hidden")}>
               {(currentView === 'list' || currentView === 'dashboard') && (
-                <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 max-w-[1440px] mx-auto">
+                <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 w-full">
                   <FilterBar
                     filters={filters}
                     onFilterChange={setFilters}

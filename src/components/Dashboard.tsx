@@ -172,7 +172,7 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
   }, [issues]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 w-full space-y-6">
       {/* Executive Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -278,7 +278,7 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
           {/* 12-Column Bento Analytics Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Workflow Distribution Bar Chart */}
-            <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 min-w-0 flex flex-col">
+            <div className="lg:col-span-7 2xl:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 min-w-0 flex flex-col">
               <div className="flex items-baseline justify-between gap-4 mb-5">
                 <div>
                   <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
@@ -339,7 +339,7 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
             </div>
 
             {/* Category Breakdown Donut Card */}
-            <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 min-w-0 flex flex-col justify-between">
+            <div className="lg:col-span-5 2xl:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 min-w-0 flex flex-col justify-between">
               <div className="mb-4">
                 <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
                   Breakdown by Type
@@ -395,7 +395,7 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: TYPE_COLORS[index % TYPE_COLORS.length] }}
                         />
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           {entry.name}
                         </span>
                       </div>
