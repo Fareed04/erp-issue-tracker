@@ -139,7 +139,7 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
         })
       );
 
-      const emailLogsData = await fetchEmailLogs();
+      const emailLogsData = await fetchEmailLogs().catch(() => []);
       const emailLogsList: DocumentRecord[] = emailLogsData.map((log: any) => ({
         id: log.id || `log-${Math.random()}`,
         collection: 'emailLogs',

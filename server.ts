@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -325,6 +326,7 @@ async function startServer() {
   const app = express();
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
+  app.use("/api", cors());
   app.use(express.json());
 
   // API Routes
@@ -345,6 +347,7 @@ async function startServer() {
 
   app.get("/api/email-logs", (req, res) => {
     try {
+      res.setHeader("Cache-Control", "no-store");
       return res.json({ logs: emailLogs });
     } catch (err: any) {
       return res.status(500).json({ error: err.message || "Failed to retrieve logs" });
