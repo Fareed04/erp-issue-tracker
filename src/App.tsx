@@ -334,6 +334,14 @@ export default function App() {
 
   const handleClearFilters = useCallback(() => setFilters(initialFilters), []);
 
+  const handleDrillDownToIssues = useCallback((partialFilters: Partial<FilterOptions>) => {
+    setFilters({
+      ...initialFilters,
+      ...partialFilters,
+    });
+    setCurrentView('list');
+  }, []);
+
   const handleExportToExcel = () => {
     if (isExporting) return;
     setIsExporting(true);
@@ -660,6 +668,7 @@ export default function App() {
                   onEditIssue={openEditIssueModal}
                   onCreateIssue={() => openNewIssueModal()}
                   onNavigateView={setCurrentView}
+                  onDrillDown={handleDrillDownToIssues}
                 />
               )}
               {currentView === 'board' && (

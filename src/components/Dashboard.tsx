@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Issue } from '../types';
+import { Issue, FilterOptions } from '../types';
 import {
   BarChart,
   Bar,
@@ -34,6 +34,7 @@ interface DashboardProps {
   onEditIssue?: (issue: Issue) => void;
   onCreateIssue?: () => void;
   onNavigateView?: (view: 'dashboard' | 'board' | 'list' | 'users' | 'database') => void;
+  onDrillDown?: (filters: Partial<FilterOptions>) => void;
 }
 
 const TYPE_COLORS = [
@@ -76,6 +77,7 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
   onEditIssue,
   onCreateIssue,
   onNavigateView,
+  onDrillDown,
 }) => {
   const isCoarsePointer =
     typeof window !== 'undefined' &&
@@ -239,6 +241,8 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
               detail={`${stats.inProgress} active · ${stats.todo} queued`}
               icon={ListTodo}
               accentClass="text-slate-500 dark:text-slate-400"
+              actionLabel="View all issues"
+              onClick={onDrillDown ? () => onDrillDown({}) : undefined}
             />
             <KpiCard
               label="Active Bugs"
@@ -250,6 +254,8 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
               }
               icon={AlertTriangle}
               accentClass="text-tawny-port dark:text-rose-400"
+              actionLabel="Filter bug reports"
+              onClick={onDrillDown ? () => onDrillDown({ type: 'bug' }) : undefined}
             />
             <KpiCard
               label="Blocked"
@@ -265,6 +271,8 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
                   ? 'text-amber-700 dark:text-amber-400'
                   : 'text-slate-400 dark:text-slate-500'
               }
+              actionLabel="Filter blocked issues"
+              onClick={onDrillDown ? () => onDrillDown({ status: 'blocked' }) : undefined}
             />
             <KpiCard
               label="Completed"
@@ -272,6 +280,8 @@ export const Dashboard: React.FC<DashboardProps> = React.memo(({
               detail={`${stats.completionRate}% completion · ${formatLoggedHours(stats.totalLoggedHours)} logged`}
               icon={CheckCircle2}
               accentClass="text-emerald-600 dark:text-emerald-400"
+              actionLabel="Filter completed issues"
+              onClick={onDrillDown ? () => onDrillDown({ status: 'done' }) : undefined}
             />
           </div>
 
@@ -559,6 +569,8 @@ interface KpiCardProps {
   detail: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   accentClass: string;
+  actionLabel?: string;
+  onClick?: () => void;
 }
 
 const KpiCard: React.FC<KpiCardProps> = ({
@@ -567,21 +579,39 @@ const KpiCard: React.FC<KpiCardProps> = ({
   detail,
   icon: Icon,
   accentClass,
+  actionLabel,
+  onClick,
 }) => (
-  <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between transition-colors hover:border-slate-300 dark:hover:border-slate-700">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={!onClick}
+    aria-label={actionLabel ? `${label}: ${value}. ${actionLabel}` : `${label}: ${value}`}
+    title={actionLabel}
+    className="group w-full text-left bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between transition-all duration-150 hover:border-tawny-port/45 dark:hover:border-rose-400/45 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tawny-port/30 disabled:cursor-default"
+  >
+    <div className="flex items-center justify-between gap-2 w-full">
+      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors">
         {label}
       </span>
       <Icon size={16} className={accentClass} />
     </div>
-    <div className="mt-3">
+    <div className="mt-3 w-full">
       <p className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
         {value}
       </p>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums truncate">
-        {detail}
-      </p>
+      <div className="flex items-center justify-between gap-2 mt-1.5">
+        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+          {detail}
+        </p>
+        {onClick && (
+          <ArrowUpRight
+            size={14}
+            className="text-slate-300 dark:text-slate-600 group-hover:text-tawny-port dark:group-hover:text-rose-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
+            aria-hidden="true"
+          />
+        )}
+      </div>
     </div>
-  </div>
+  </button>
 );
